@@ -442,6 +442,9 @@ def check_tool(tool_id: str, params: dict | None = None) -> dict:
 
 
 def _summarize(out: str) -> str:
+    m = re.search(r"Logged in to (\S+) (?:as|account) (\S+)", out)   # glab / gh auth status
+    if m:
+        return f"Signed in to {m.group(1)} as {m.group(2)}"
     try:
         data = json.loads(out)
         if "Arn" in data:

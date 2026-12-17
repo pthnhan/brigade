@@ -40,7 +40,18 @@ class NotConnected(RuntimeError):
 # --------------------------------------------------------------------------- storage (Keychain)
 
 
+CHUNK = 1000   # `security -i` reads one command per line and cuts long lines; keep every item short
+
+
+def _kc(args: list[str], stdin: str | None = None) -> subprocess.CompletedProcess:
+    return subprocess.run(["security", *args] if stdin is None else ["security", "-i"], input=stdin,
+                          capture_output=True, text=True, timeout=20)
+
+
 def _store(blob: dict | None):
+    """Saved = only what survives a restart (refresh token, client). Split over several Keychain items."""
+    if blob is not None:
+        blob = {k: v for k, v in blob.items() if k not in ("access_token", "expires_at")}
     if sys.platform != "darwin":
         if blob is None:
             FALLBACK_FILE.unlink(missing_ok=True)
@@ -49,30 +60,45 @@ def _store(blob: dict | None):
             FALLBACK_FILE.chmod(0o600)
         return
     acct = os.environ.get("USER", "brigade")
+    old = _kc(["find-generic-password", "-s", KEYCHAIN_SERVICE, "-a", acct, "-w"]).stdout.strip()
+    old_n = int(old) if old.isdigit() else 0
     if blob is None:
-        subprocess.run(["security", "delete-generic-password", "-s", KEYCHAIN_SERVICE, "-a", acct],
-                       capture_output=True)
+        for k in range(old_n):
+            _kc(["delete-generic-password", "-s", f"{KEYCHAIN_SERVICE}.{k}", "-a", acct])
+        _kc(["delete-generic-password", "-s", KEYCHAIN_SERVICE, "-a", acct])
         return
     data = base64.b64encode(json.dumps(blob).encode()).decode()
-    # the secret goes through stdin (security -i), never through the process list
-    p = subprocess.run(["security", "-i"], input=f'add-generic-password -U -s {KEYCHAIN_SERVICE} -a {acct} -w "{data}"\n',
-                       capture_output=True, text=True, timeout=20)
-    if p.returncode != 0:
-        raise RuntimeError("Could not save to the Keychain: " + (p.stderr or p.stdout).strip()[-300:])
+    parts = [data[i:i + CHUNK] for i in range(0, len(data), CHUNK)]
+    # secrets go through stdin (security -i), never through the process list
+    cmds = "".join(f'add-generic-password -U -s {KEYCHAIN_SERVICE}.{k} -a {acct} -w "{p}"\n' for k, p in enumerate(parts))
+    cmds += f'add-generic-password -U -s {KEYCHAIN_SERVICE} -a {acct} -w "{len(parts)}"\n'
+    r = _kc([], stdin=cmds)
+    if r.returncode != 0 or "error" in (r.stderr or "").lower() or "unknown command" in (r.stderr or ""):
+        raise RuntimeError(f"Could not save the sign-in to your Keychain (security exited with {r.returncode}).")
+    for k in range(len(parts), old_n):
+        _kc(["delete-generic-password", "-s", f"{KEYCHAIN_SERVICE}.{k}", "-a", acct])
 
 
 def _load() -> dict | None:
     if sys.platform != "darwin":
         return json.loads(FALLBACK_FILE.read_text()) if FALLBACK_FILE.exists() else None
     acct = os.environ.get("USER", "brigade")
-    p = subprocess.run(["security", "find-generic-password", "-s", KEYCHAIN_SERVICE, "-a", acct, "-w"],
-                       capture_output=True, text=True, timeout=20)
-    if p.returncode != 0 or not p.stdout.strip():
+    n = _kc(["find-generic-password", "-s", KEYCHAIN_SERVICE, "-a", acct, "-w"]).stdout.strip()
+    if not n.isdigit():
         return None
+    data = ""
+    for k in range(int(n)):
+        r = _kc(["find-generic-password", "-s", f"{KEYCHAIN_SERVICE}.{k}", "-a", acct, "-w"])
+        if r.returncode != 0:
+            return None
+        data += r.stdout.strip()
     try:
-        return json.loads(base64.b64decode(p.stdout.strip()))
+        return json.loads(base64.b64decode(data))
     except ValueError:
         return None
+
+
+_mem: dict = {}   # access token lives in memory only: {access_token, expires_at}
 
 
 # --------------------------------------------------------------------------- http helpers
@@ -189,6 +215,8 @@ def finish_connect(state: str, code: str) -> dict:
             "expires_at": time.time() + int(tok.get("expires_in", 3600)), "connected_at": time.strftime("%Y-%m-%d %H:%M")}
     with _lock:
         _store(blob)
+        _mem.clear()
+        _mem.update(access_token=blob["access_token"], expires_at=blob["expires_at"])
         _status_cache.clear()
         _session.clear()
     return status(force=True)
@@ -197,6 +225,7 @@ def finish_connect(state: str, code: str) -> dict:
 def disconnect():
     with _lock:
         _store(None)
+        _mem.clear()
         _status_cache.clear()
         _session.clear()
 
@@ -205,8 +234,9 @@ def _access_token() -> tuple[str, dict]:
     with _lock:
         blob = _load()
         if not blob:
-            raise NotConnected("Atlassian is not connected. Open Connections and click Connect.")
-        if blob.get("expires_at", 0) - time.time() > 120:
+            raise NotConnected("Atlassian is not connected. Click Connect on the Connections page.")
+        blob.update(_mem)
+        if blob.get("access_token") and blob.get("expires_at", 0) - time.time() > 120:
             return blob["access_token"], blob
         if not blob.get("refresh_token"):
             raise NotConnected("The Atlassian sign-in expired. Click Connect again.")
@@ -219,9 +249,11 @@ def _access_token() -> tuple[str, dict]:
         except RuntimeError as exc:
             raise NotConnected(f"The Atlassian sign-in expired ({exc}). Click Connect again.")
         blob["access_token"] = tok["access_token"]
-        blob["refresh_token"] = tok.get("refresh_token") or blob["refresh_token"]   # tokens rotate
         blob["expires_at"] = time.time() + int(tok.get("expires_in", 3600))
-        _store(blob)
+        _mem.update(access_token=blob["access_token"], expires_at=blob["expires_at"])
+        if tok.get("refresh_token") and tok["refresh_token"] != blob["refresh_token"]:   # tokens rotate
+            blob["refresh_token"] = tok["refresh_token"]
+            _store(blob)
         _session.clear()
         return blob["access_token"], blob
 
@@ -248,8 +280,7 @@ def _rpc(method: str, params: dict | None = None, *, notify: bool = False, _retr
     if code in (401, 403):
         if _retry:
             with _lock:
-                blob["expires_at"] = 0
-                _store(blob)
+                _mem["expires_at"] = 0
             return _rpc(method, params, notify=notify, _retry=False)
         raise NotConnected("Atlassian rejected the sign-in. Click Connect again.")
     if code in (400, 404) and method != "initialize" and _retry and _session.get("id"):
@@ -325,11 +356,9 @@ def status(force: bool = False) -> dict:
     out = {"connected": False, "user": "", "sites": [], "detail": ""}
     try:
         ok, text = call("atlassianUserInfo", {})
-        try:
-            u = json.loads(text)
-            out["user"] = u.get("name") or u.get("email") or u.get("nickname") or ""
-        except ValueError:
-            out["user"] = text[:80]
+        m = re.search(r'"(?:name|displayName|display_name|email|nickname)"\s*:\s*"([^"]+)"', text) or \
+            re.search(r"(?:name|email)\W+([\w .@+-]{2,60})", text, re.I)
+        out["user"] = m.group(1).strip() if m else ""
         ok2, text2 = call("getAccessibleAtlassianResources", {})
         try:
             out["sites"] = [{"id": s.get("id"), "url": s.get("url"), "name": s.get("name")} for s in json.loads(text2)]
