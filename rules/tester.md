@@ -1,0 +1,2 @@
+- Dùng pytest, theo layout test sẵn có của repo; không cần kết nối AWS thật, dùng fixture/mock data nhỏ.
+- Test hành vi theo yêu cầu, không test chi tiết cài đặt.

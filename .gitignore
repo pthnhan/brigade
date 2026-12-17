@@ -1,0 +1,15 @@
+.venv/
+__pycache__/
+runs/*
+!runs/.gitkeep
+config/models_cache.json
+config/.empty-aws-config
+.env
+.DS_Store
+*.pyc
+.env.*
+teams/*
+!teams/example.yaml
+config/.resolved/
+.atlassian-oauth.json
+runs/.agent.sock

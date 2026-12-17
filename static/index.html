@@ -1,0 +1,1629 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Brigade</title>
+<script src="/static/marked.min.js"></script>
+<link rel="preload" href="/static/fonts/ibm-plex-sans-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+/* fonts are bundled locally (OFL), see static/fonts/LICENSE-* */
+@font-face{font-family:'IBM Plex Sans';font-style:normal;font-display:swap;font-weight:400;src:url(/static/fonts/ibm-plex-sans-latin-400-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:'IBM Plex Sans';font-style:normal;font-display:swap;font-weight:400;src:url(/static/fonts/ibm-plex-sans-vietnamese-400-normal.woff2) format('woff2');unicode-range:U+0102-0103,U+0110-0111,U+0128-0129,U+0168-0169,U+01A0-01A1,U+01AF-01B0,U+0300-0301,U+0303-0304,U+0308-0309,U+0323,U+0329,U+1EA0-1EF9,U+20AB}
+@font-face{font-family:'IBM Plex Sans';font-style:normal;font-display:swap;font-weight:500;src:url(/static/fonts/ibm-plex-sans-latin-500-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:'IBM Plex Sans';font-style:normal;font-display:swap;font-weight:500;src:url(/static/fonts/ibm-plex-sans-vietnamese-500-normal.woff2) format('woff2');unicode-range:U+0102-0103,U+0110-0111,U+0128-0129,U+0168-0169,U+01A0-01A1,U+01AF-01B0,U+0300-0301,U+0303-0304,U+0308-0309,U+0323,U+0329,U+1EA0-1EF9,U+20AB}
+@font-face{font-family:'IBM Plex Sans';font-style:normal;font-display:swap;font-weight:600;src:url(/static/fonts/ibm-plex-sans-latin-600-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:'IBM Plex Sans';font-style:normal;font-display:swap;font-weight:600;src:url(/static/fonts/ibm-plex-sans-vietnamese-600-normal.woff2) format('woff2');unicode-range:U+0102-0103,U+0110-0111,U+0128-0129,U+0168-0169,U+01A0-01A1,U+01AF-01B0,U+0300-0301,U+0303-0304,U+0308-0309,U+0323,U+0329,U+1EA0-1EF9,U+20AB}
+@font-face{font-family:'IBM Plex Sans';font-style:normal;font-display:swap;font-weight:700;src:url(/static/fonts/ibm-plex-sans-latin-700-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:'IBM Plex Sans';font-style:normal;font-display:swap;font-weight:700;src:url(/static/fonts/ibm-plex-sans-vietnamese-700-normal.woff2) format('woff2');unicode-range:U+0102-0103,U+0110-0111,U+0128-0129,U+0168-0169,U+01A0-01A1,U+01AF-01B0,U+0300-0301,U+0303-0304,U+0308-0309,U+0323,U+0329,U+1EA0-1EF9,U+20AB}
+@font-face{font-family:'JetBrains Mono';font-style:normal;font-display:swap;font-weight:400;src:url(/static/fonts/jetbrains-mono-latin-400-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:'JetBrains Mono';font-style:normal;font-display:swap;font-weight:400;src:url(/static/fonts/jetbrains-mono-vietnamese-400-normal.woff2) format('woff2');unicode-range:U+0102-0103,U+0110-0111,U+0128-0129,U+0168-0169,U+01A0-01A1,U+01AF-01B0,U+0300-0301,U+0303-0304,U+0308-0309,U+0323,U+0329,U+1EA0-1EF9,U+20AB}
+@font-face{font-family:'JetBrains Mono';font-style:normal;font-display:swap;font-weight:500;src:url(/static/fonts/jetbrains-mono-latin-500-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:'JetBrains Mono';font-style:normal;font-display:swap;font-weight:500;src:url(/static/fonts/jetbrains-mono-vietnamese-500-normal.woff2) format('woff2');unicode-range:U+0102-0103,U+0110-0111,U+0128-0129,U+0168-0169,U+01A0-01A1,U+01AF-01B0,U+0300-0301,U+0303-0304,U+0308-0309,U+0323,U+0329,U+1EA0-1EF9,U+20AB}
+@font-face{font-family:'JetBrains Mono';font-style:normal;font-display:swap;font-weight:600;src:url(/static/fonts/jetbrains-mono-latin-600-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:'JetBrains Mono';font-style:normal;font-display:swap;font-weight:600;src:url(/static/fonts/jetbrains-mono-vietnamese-600-normal.woff2) format('woff2');unicode-range:U+0102-0103,U+0110-0111,U+0128-0129,U+0168-0169,U+01A0-01A1,U+01AF-01B0,U+0300-0301,U+0303-0304,U+0308-0309,U+0323,U+0329,U+1EA0-1EF9,U+20AB}
+:root{
+  color-scheme: dark;
+  /* slate "developer tool" palette (ui-ux-pro-max: Developer Tool / IDE) */
+  --bg:#0B1120; --panel:#131B2E; --raise:#1B2438; --line:#232E44; --line2:#334057;
+  --ink:#E2E8F0; --muted:#94A3B8; --faint:#7C8AA0;
+  --lead:#A78BFA; --dev:#34D399; --reviewer:#FBBF24; --human:#60A5FA; --researcher:#38BDF8; --tester:#F472B6;
+  --ok:#22C55E; --warn:#F59E0B; --err:#F87171;
+  --r:12px; --r-sm:8px;
+  --mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  --sans: "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+}
+@media (prefers-color-scheme: light){
+  :root{ color-scheme: light; --bg:#F1F5F9; --panel:#FFFFFF; --raise:#F8FAFC; --line:#E2E8F0; --line2:#CBD5E1;
+    --ink:#0F172A; --muted:#475569; --faint:#64748B; --lead:#7C3AED; --dev:#059669; --reviewer:#B45309; --human:#2563EB; --researcher:#0369A1; --tester:#BE185D;
+    --ok:#16A34A; --warn:#D97706; --err:#DC2626; }
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 var(--sans);font-feature-settings:"tnum" 1}
+a{color:var(--human);text-decoration:none} a:hover{text-decoration:underline}
+:focus-visible{outline:2px solid var(--human);outline-offset:2px;border-radius:4px}
+button{font:inherit;color:var(--ink);background:var(--raise);border:1px solid var(--line2);padding:7px 13px;border-radius:var(--r-sm);cursor:pointer}
+button:hover{border-color:var(--faint)} button:disabled{opacity:.45;cursor:not-allowed}
+button.primary{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:600}
+button.ghost{background:none;border-color:transparent;color:var(--muted);padding:4px 8px}
+button.ghost:hover{color:var(--ink)}
+button.danger{color:var(--err)}
+input,select,textarea{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line2);border-radius:var(--r-sm);padding:7px 9px;min-width:0}
+textarea{width:100%;min-height:96px;resize:vertical;line-height:1.5}
+label.f{display:flex;flex-direction:column;gap:5px;font-size:12.5px;color:var(--muted)}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap} .grow{flex:1} .muted{color:var(--muted)} .faint{color:var(--faint)}
+.mono{font-family:var(--mono);font-size:12px} .err{color:var(--err)}
+.md{line-height:1.6;overflow-wrap:anywhere} .md p{margin:.5em 0} .md pre{background:var(--bg);border:1px solid var(--line);padding:10px;border-radius:var(--r-sm);overflow:auto}
+.md code{font-family:var(--mono);font-size:12.5px} .md table{border-collapse:collapse} .md td,.md th{border:1px solid var(--line);padding:4px 8px}
+h1,h2,h3{margin:0;font-weight:650;letter-spacing:-.01em}
+.chip{display:inline-flex;align-items:center;gap:6px;font-size:12px;padding:2px 9px;border-radius:99px;border:1px solid var(--line2);color:var(--muted);white-space:nowrap}
+.chip .d{width:7px;height:7px;border-radius:50%;background:currentColor}
+.chip.ok{color:var(--ok);border-color:color-mix(in srgb,var(--ok) 40%,transparent)}
+.chip.run{color:var(--human);border-color:color-mix(in srgb,var(--human) 45%,transparent)}
+.chip.wait{color:var(--warn);border-color:color-mix(in srgb,var(--warn) 45%,transparent)}
+.chip.bad{color:var(--err);border-color:color-mix(in srgb,var(--err) 45%,transparent)}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:18px}
+.section-title{font-size:13px;color:var(--muted);font-weight:600;margin:28px 0 10px}
+
+/* ---------- top bar */
+.top{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:26px;height:54px;padding:0 28px;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:9px;font-weight:700;letter-spacing:-.01em}
+.brand svg{display:block}
+.nav{display:flex;gap:4px}
+.nav a{color:var(--muted);padding:6px 11px;border-radius:var(--r-sm);font-weight:500}
+.nav a:hover{color:var(--ink);text-decoration:none;background:var(--raise)}
+.nav a.on{color:var(--ink);background:var(--raise)}
+.providers{display:flex;gap:6px;margin-left:auto}
+main{max-width:1440px;margin:0 auto;padding:26px 28px 80px}
+
+/* ---------- avatar */
+.av{--c:var(--muted);flex:none;display:inline-grid;place-items:center;width:30px;height:30px;border-radius:9px;font-size:11.5px;font-weight:700;color:var(--c);
+  background:color-mix(in srgb,var(--c) 16%,transparent);border:1px solid color-mix(in srgb,var(--c) 45%,transparent);letter-spacing:-.02em}
+.av.lead{--c:var(--lead)} .av.dev{--c:var(--dev)} .av.reviewer{--c:var(--reviewer)} .av.human{--c:var(--human)} .av.researcher{--c:var(--researcher)} .av.tester{--c:var(--tester)}
+.av.sm{width:22px;height:22px;border-radius:7px;font-size:9.5px}
+
+/* ---------- run header */
+.runhead{display:grid;grid-template-columns:1fr auto;gap:18px;align-items:start}
+.runhead h1{font-size:24px;line-height:1.25}
+.meta{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:8px;color:var(--muted);font-size:13px}
+.meta b{color:var(--ink);font-weight:500}
+.stats{display:flex;gap:22px;text-align:right}
+.stat .v{font-size:20px;font-weight:650}
+.stat .l{font-size:12px;color:var(--muted)}
+
+/* ---------- canvas sections */
+.canvas{margin-top:16px;padding:18px 20px;border:1px solid var(--line);border-radius:16px;background:var(--panel)}
+.btnlink{padding:7px 13px;border-radius:var(--r-sm);border:1px solid var(--line2);background:var(--raise);color:var(--ink)}
+.btnlink:hover{text-decoration:none;border-color:var(--faint)}
+
+/* ---------- progress stepper */
+.stepper{list-style:none;margin:22px 0 0;padding:0;display:flex;align-items:center}
+.stepper li{display:flex;align-items:center;gap:9px;flex:1;min-width:0}
+.stepper li:last-child{flex:none}
+.stepper .dot{flex:none;display:grid;place-items:center;width:26px;height:26px;border-radius:50%;font-size:12px;font-weight:700;color:var(--faint);border:2px solid var(--line2);background:var(--panel)}
+.stepper .lb{font-size:13px;color:var(--faint);white-space:nowrap}
+.stepper .bar{flex:1;height:3px;border-radius:3px;background:var(--line);margin:0 6px;overflow:hidden;min-width:16px}
+.stepper .bar i{display:block;height:100%;width:0;background:var(--ok)}
+.stepper li.past .dot{background:var(--ok);border-color:var(--ok);color:var(--bg)}
+.stepper li.past .lb{color:var(--ink)}
+.stepper li.past .bar i{width:100%}
+.stepper li.skip .dot{border-style:dashed}
+.stepper li.skip .lb{color:var(--faint)} .stepper .skipped{font-size:11.5px;color:var(--faint);margin-left:2px}
+.stepper li.skip .bar i{width:100%;background:var(--line2)}
+.stepper li.cur .dot{border-color:var(--human);color:var(--human);box-shadow:0 0 0 5px color-mix(in srgb,var(--human) 20%,transparent)}
+.stepper li.cur .lb{color:var(--ink);font-weight:600}
+.stepper li.cur .bar i{width:40%;background:linear-gradient(90deg,var(--human),transparent);animation:sweep 1.8s ease-in-out infinite}
+.stepper li.wait .dot{border-color:var(--warn);color:var(--warn);box-shadow:0 0 0 5px color-mix(in srgb,var(--warn) 20%,transparent)}
+.stepper li.wait .lb{color:var(--warn);font-weight:600}
+.stepper li.stop .dot{border-color:var(--err);color:var(--err)}
+@keyframes sweep{0%{transform:translateX(-100%)}100%{transform:translateX(250%)}}
+.iters{display:flex;gap:6px;margin:18px 0 0}
+.iters button{padding:5px 12px;font-size:12.5px;background:none;color:var(--muted)}
+.iters button.on{background:var(--raise);color:var(--ink);border-color:var(--faint)}
+
+/* ---------- orchestrator graph */
+.gscroll{overflow-x:auto}
+.graph{display:block;width:100%;min-width:880px;height:auto;font-family:var(--sans);margin-top:6px}
+.tierline{stroke:var(--line);stroke-width:1}
+.grouplab{fill:var(--faint);font-size:13px;font-weight:500}
+.edge path{fill:none;stroke:var(--line2);stroke-width:1.75;stroke-linejoin:round}
+.edge.idle path{stroke-dasharray:2 6;stroke-linecap:round}
+.edge.esc.idle path,.edge.esc.done path{stroke-dasharray:5 5}
+.edge.done path{stroke:color-mix(in srgb,var(--ec) 60%,var(--line2))}
+.edge.err path{stroke:var(--err)}
+.edge.active path{stroke:var(--ec);stroke-width:2.25;stroke-dasharray:8 8;animation:flow 1s linear infinite}
+@keyframes flow{to{stroke-dashoffset:-32}}
+.edge.active.rev path{animation-direction:reverse}
+.elabel{fill:var(--panel);stroke-width:1.25}
+.elabel-t{fill:var(--ink);font-size:12.5px;font-weight:600}
+.card{cursor:pointer;outline:none}
+.card .cbox{fill:var(--raise);stroke:var(--line2);stroke-width:1.25;transition:stroke .15s ease-out}
+.card:hover .cbox{stroke:color-mix(in srgb,var(--rc) 70%,var(--line2))}
+.card:focus-visible .cbox{stroke:var(--human);stroke-width:2.5}
+.card.running .cbox{stroke:var(--rc);stroke-width:1.75;filter:drop-shadow(0 0 10px color-mix(in srgb,var(--rc) 30%,transparent))}
+.card.error .cbox{stroke:var(--err)}
+.card.idle .cbox{fill:var(--panel);stroke-dasharray:4 4}
+.card.idle .cav,.card.idle .cini,.card.idle .nname{opacity:.6}
+.card.waitc .cbox{stroke:var(--warn);stroke-width:1.75;filter:drop-shadow(0 0 10px color-mix(in srgb,var(--warn) 30%,transparent))}
+.card .cbar{fill:var(--rc);animation:pulse 1.6s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.35}}
+@keyframes rot{to{transform:rotate(360deg)}}
+.spin{display:inline-block;width:12px;height:12px;border:2px solid var(--line2);border-top-color:var(--human);border-radius:50%;animation:rot .8s linear infinite;vertical-align:-2px}
+.card .cav{fill:color-mix(in srgb,var(--rc) 16%,var(--raise));stroke:color-mix(in srgb,var(--rc) 50%,transparent)}
+.card .cini{fill:var(--rc);font-size:13px;font-weight:700;letter-spacing:-.01em}
+.card .csep{stroke:var(--line);stroke-width:1}
+.nname{fill:var(--ink);font-size:14.5px;font-weight:600}
+.nmodel{fill:var(--muted);font-size:11.5px;font-family:var(--mono)}
+.nact{fill:var(--muted);font-size:12.5px}
+.nact.running{fill:var(--ink)} .nact.error{fill:var(--err)} .nact.wait{fill:var(--warn);font-weight:600}
+.nfocus{fill:var(--rc);font-size:12.5px;font-weight:500}
+.nrolel{fill:var(--faint);font-size:12.5px}
+.turns{fill:var(--faint);font-size:11.5px;font-family:var(--mono)}
+.vpill rect{fill:color-mix(in srgb,currentColor 14%,var(--raise));stroke:color-mix(in srgb,currentColor 45%,transparent)}
+.vpill text{fill:currentColor;font-size:11.5px;font-weight:600} .vpill.ok{color:var(--ok)} .vpill.bad{color:var(--err)}
+.sicon{color:var(--muted)} .sicon.ok{color:var(--ok)} .sicon.bad{color:var(--err)} .sicon.idle{color:var(--line2)}
+.sicon.run .spin1{fill:none;stroke:var(--rc);stroke-width:2;stroke-dasharray:22 13;stroke-linecap:round;transform-box:fill-box;transform-origin:center;animation:rot 1s linear infinite}
+.gitglyph path{fill:none;stroke:var(--ok);stroke-width:1.9;stroke-linecap:round} .gitglyph circle{fill:var(--raise);stroke:var(--ok);stroke-width:1.9}
+.nowbar{display:flex;align-items:center;gap:10px;font-size:14px;padding:2px 2px 4px}
+.nowbar .nd{width:9px;height:9px;border-radius:50%;background:var(--human);box-shadow:0 0 0 4px color-mix(in srgb,var(--human) 22%,transparent);animation:breathe 1.6s ease-in-out infinite}
+@keyframes breathe{0%,100%{opacity:1}50%{opacity:.45}}
+.nowbar.wait .nd{background:var(--warn);box-shadow:0 0 0 4px color-mix(in srgb,var(--warn) 22%,transparent)}
+.nowbar.done .nd{background:var(--ok);box-shadow:none;animation:none} .nowbar.stop .nd{background:var(--err);box-shadow:none;animation:none}
+.nowbar .nt{margin-left:auto;color:var(--human);font-weight:600;font-family:var(--mono);font-size:13px}
+@media (prefers-reduced-motion: reduce){ .edge.active path,.card .cbar,.nowbar .nd,.sicon.run .spin1{animation:none} }
+
+/* ---------- gantt */
+.gantt{display:grid;grid-template-columns:120px 1fr;gap:8px 14px;align-items:center}
+.gname{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden}
+.glane{position:relative;height:30px;border-radius:8px;background:repeating-linear-gradient(90deg,transparent 0 calc(20% - 1px),var(--line) calc(20% - 1px) 20%),var(--bg)}
+.gbar{--rc:var(--muted);position:absolute;top:4px;bottom:4px;padding:0 8px;border-radius:6px;border:none;cursor:pointer;overflow:hidden;
+  background:color-mix(in srgb,var(--rc) 30%,var(--panel));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--rc) 70%,transparent);color:var(--ink);text-align:left;font-size:11.5px;font-weight:600}
+.gbar span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gbar.lead{--rc:var(--lead)} .gbar.dev{--rc:var(--dev)} .gbar.reviewer{--rc:var(--reviewer)} .gbar.researcher{--rc:var(--researcher)} .gbar.tester{--rc:var(--tester)}
+.gbar.running{background:repeating-linear-gradient(-45deg,color-mix(in srgb,var(--rc) 40%,var(--panel)) 0 8px,color-mix(in srgb,var(--rc) 22%,var(--panel)) 8px 16px);background-size:22.6px 22.6px;animation:stripes .8s linear infinite}
+@keyframes stripes{to{background-position:22.6px 0}}
+.gbar.error{box-shadow:inset 0 0 0 1.5px var(--err)}
+.gbar.sel{outline:2px solid var(--rc);outline-offset:1px}
+.gaxis{position:relative;height:18px;font-size:11px;color:var(--faint)}
+.gaxis span{position:absolute;transform:translateX(-50%)}
+.gaxis span:first-child{transform:none} .gaxis span:last-child{transform:translateX(-100%)}
+
+/* ---------- lower area */
+.lower{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:16px;margin-top:16px;align-items:start}
+.stack{display:flex;flex-direction:column;gap:16px;min-width:0}
+.ptitle{font-size:15px;font-weight:600;margin-bottom:8px}
+.callout{border:1px solid var(--warn);background:color-mix(in srgb,var(--warn) 7%,var(--panel));border-radius:14px;padding:18px 20px;margin-top:18px}
+.callout h3{font-size:15px;display:flex;gap:10px;align-items:center}
+.callout.good{border-color:color-mix(in srgb,var(--ok) 60%,transparent);background:color-mix(in srgb,var(--ok) 6%,var(--panel))}
+.callout.info{border-color:color-mix(in srgb,var(--human) 55%,transparent);background:color-mix(in srgb,var(--human) 6%,var(--panel))}
+.feed{max-height:420px;overflow:auto;font-size:12.5px}
+.feed .e{display:grid;grid-template-columns:62px 1fr;gap:8px;padding:5px 0;border-bottom:1px dashed var(--line)}
+.feed .e:last-child{border-bottom:none}
+.feed .ts{color:var(--faint);font-family:var(--mono);font-size:11px;padding-top:2px}
+.feed .stage{color:var(--human)} .feed .waiting{color:var(--warn)} .feed .error{color:var(--err)} .feed .human{color:var(--lead)}
+details{margin:6px 0} summary{cursor:pointer;color:var(--muted)} summary:hover{color:var(--ink)}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;font-size:13px}
+.kv span:nth-child(odd){color:var(--muted)}
+table.t{width:100%;border-collapse:collapse;font-size:12.5px}
+table.t td,table.t th{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+table.t th{color:var(--muted);font-weight:500}
+
+/* ---------- drawer */
+.scrim{position:fixed;inset:0;background:#0007;z-index:40;opacity:0;pointer-events:none;transition:opacity .18s}
+.scrim.open{opacity:1;pointer-events:auto}
+.drawer{position:fixed;top:0;right:0;bottom:0;width:min(760px,96vw);z-index:41;background:var(--panel);border-left:1px solid var(--line);display:flex;flex-direction:column;transform:translateX(100%);transition:transform .22s cubic-bezier(.2,.8,.2,1)}
+.drawer.open{transform:none}
+.dh{padding:18px 22px 12px;border-bottom:1px solid var(--line)}
+.dh .row{flex-wrap:nowrap}
+.tabs{display:flex;gap:2px;margin-top:14px}
+.tabs button{background:none;border:none;color:var(--muted);padding:6px 12px;border-radius:var(--r-sm)}
+.tabs button.on{background:var(--raise);color:var(--ink)}
+.attempts{display:flex;gap:6px;margin-top:10px;flex-wrap:wrap}
+.attempts button{font-size:12px;padding:3px 9px;background:none;color:var(--muted)}
+.attempts button.on{color:var(--ink);border-color:var(--faint);background:var(--raise)}
+.db{flex:1;overflow:auto;padding:16px 22px 30px}
+.log .ln{display:grid;grid-template-columns:58px 1fr;gap:10px;padding:3px 0;font-size:12.5px}
+.log .ln .ts{font-family:var(--mono);font-size:11px;color:var(--faint);padding-top:3px}
+.log .tool{font-family:var(--mono);font-size:12px;background:var(--bg);border:1px solid var(--line);border-radius:var(--r-sm);padding:5px 8px;overflow-wrap:anywhere}
+.log .tool b{color:var(--human);font-weight:600}
+.log .tool_result{font-family:var(--mono);font-size:11.5px;color:var(--muted);padding-left:10px;border-left:2px solid var(--line);overflow-wrap:anywhere;white-space:pre-wrap}
+.log .thinking{color:var(--muted);font-style:italic;white-space:pre-wrap}
+.log .status,.log .usage{color:var(--faint);font-size:12px;overflow-wrap:anywhere}
+.log .error{color:var(--err);white-space:pre-wrap}
+.log .text{background:color-mix(in srgb,var(--rc,var(--muted)) 6%,transparent);border-radius:var(--r-sm);padding:6px 10px}
+.prompt{white-space:pre-wrap;font-family:var(--mono);font-size:12px;color:var(--muted)}
+
+/* ---------- runs list */
+.runlist{display:flex;flex-direction:column;gap:8px}
+.listhead{display:flex;align-items:center;gap:12px;margin:26px 0 10px;flex-wrap:wrap}
+.listhead input{max-width:280px;margin-left:auto}
+.seg{display:inline-flex;gap:2px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:3px}
+.seg button{background:none;border:0;padding:6px 12px;border-radius:7px;color:var(--muted);font-weight:500}
+.seg button.on{background:var(--raise);color:var(--ink)} .seg button:focus-visible{outline:2px solid var(--human)}
+.bulkbar{display:flex;align-items:center;gap:10px;padding:8px 12px;margin-bottom:8px;background:var(--raise);border:1px solid var(--line2);border-radius:10px;position:sticky;top:60px;z-index:5}
+.rsel{width:16px;height:16px;accent-color:var(--human)}
+.runrow.sel{border-color:color-mix(in srgb,var(--human) 60%,var(--line))}
+.rstat{display:flex;flex-direction:column;align-items:flex-end;gap:6px}
+.mrchip{text-decoration:none} .chip.merged{color:var(--lead);border-color:color-mix(in srgb,var(--lead) 50%,transparent)}
+button.icon{padding:4px 9px;font-size:16px;line-height:1}
+.linkbtn{background:none;border:0;padding:0;color:var(--human);font:inherit;cursor:pointer}
+.popmenu{position:absolute;z-index:50;display:flex;flex-direction:column;min-width:190px;padding:5px;background:var(--raise);border:1px solid var(--line2);border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.35)}
+.popmenu button{background:none;border:0;text-align:left;padding:8px 10px;border-radius:7px;color:var(--ink)}
+.popmenu button:hover,.popmenu button:focus-visible{background:var(--panel)} .popmenu button[disabled]{opacity:.45}
+.popmenu .danger,.danger{color:var(--err)}
+.dlg{background:var(--panel);color:var(--ink);border:1px solid var(--line2);border-radius:14px;padding:22px;max-width:560px;width:92vw}
+.dlg::backdrop{background:rgba(0,0,0,.55)} .dlg ul{margin:6px 0 0;padding-left:18px;font-size:13.5px} .dlg li.keep{color:var(--warn)}
+.dlgitem{padding:10px 0;border-top:1px solid var(--line)}
+.dangerfill{background:var(--err);border-color:var(--err);color:#fff}
+.runrow{display:grid;grid-template-columns:20px minmax(0,1.6fr) minmax(0,1fr) 170px 120px 34px;gap:14px;align-items:center;padding:13px 16px;background:var(--panel);border:1px solid var(--line);border-radius:var(--r);cursor:pointer}
+.runrow:hover{border-color:var(--line2)}
+.runrow .ttl{font-weight:600}
+.mini{display:flex;gap:3px;align-items:center}
+.mini i{flex:1;height:5px;border-radius:3px;background:var(--line)}
+.mini i.p{background:var(--ok)} .mini i.c{background:var(--human)} .mini i.w{background:var(--warn)} .mini i.x{background:var(--err)}
+
+/* ---------- team */
+.org{display:flex;flex-direction:column;align-items:center;gap:14px;margin-top:8px}
+.tier{display:flex;gap:22px;justify-content:center;flex-wrap:wrap;width:100%}
+.group{border:1px solid var(--line);border-radius:14px;padding:14px;min-width:360px;background:var(--bg)}
+.group>.gh{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;font-weight:600}
+.cards{display:flex;flex-direction:column;gap:10px}
+.mcard{--rc:var(--muted);border:1px solid var(--line);border-radius:var(--r);padding:12px;background:var(--panel);width:380px;position:relative}
+.mcard::before{content:"";position:absolute;left:-1px;top:12px;bottom:12px;width:3px;border-radius:3px;background:var(--rc)}
+.mcard.lead{--rc:var(--lead)} .mcard.dev{--rc:var(--dev)} .mcard.reviewer{--rc:var(--reviewer)} .mcard.researcher{--rc:var(--researcher)} .mcard.tester{--rc:var(--tester)}
+.mcard textarea{min-height:52px;font-size:13px;padding:5px 7px}
+.pushopts{display:flex;flex-direction:column;gap:8px} .pushopt{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border:1px solid var(--line2);border-radius:10px;cursor:pointer}
+.pushopt>span{display:flex;flex-direction:column;gap:2px;font-size:13.5px} .pushopt .faint{font-size:12.5px} .pushopt.dis{opacity:.5;cursor:not-allowed}
+.pushopt:has(input:checked){border-color:var(--human);background:color-mix(in srgb,var(--human) 8%,transparent)}
+.respick{margin-top:12px;padding:10px 12px;border:1px dashed var(--line2);border-radius:10px} .respick.drag{border-color:var(--human);background:color-mix(in srgb,var(--human) 6%,transparent)}
+.resrow{gap:8px;flex-wrap:nowrap} .resrow .respath{flex:1}
+.btnlike{display:inline-flex;align-items:center;padding:7px 12px;border:1px solid var(--line2);border-radius:8px;cursor:pointer;font-size:13.5px;white-space:nowrap}
+.resdrop{font-size:12px;margin-top:6px}
+.resitem{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto auto;gap:10px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line);font-size:13px}
+.resitem .resp{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11.5px} .resitem select{padding:3px 6px;font-size:12.5px}
+.outpick{margin-top:12px} .outpick .onote{width:100%} .outhead{font-size:13px;font-weight:500;margin-bottom:6px}
+.outchips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+.ochip{display:inline-flex;align-items:center;gap:6px;padding:5px 11px;border:1px solid var(--line2);border-radius:999px;font-size:13px;cursor:pointer}
+.ochip input{accent-color:var(--human)} .ochip:has(input:checked){border-color:var(--human);background:color-mix(in srgb,var(--human) 10%,transparent)}
+.staffgrid{display:flex;gap:12px;flex-wrap:wrap}
+.t.staff td{vertical-align:top} .t.staff textarea{min-height:44px;font-size:13px}
+.t.staff tr.bench td{opacity:.6} .t.staff tr.bench textarea{display:none} .t.staff tr:not(.bench) .benchnote{display:none}
+.outs a{margin-left:8px}
+.gduty{font-size:12px;color:var(--faint);margin:-4px 0 8px}
+.mcard .grid{display:grid;grid-template-columns:72px 1fr;gap:7px 10px;align-items:center;font-size:12.5px;color:var(--muted)}
+.mcard .grid input,.mcard .grid select{width:100%;padding:5px 7px;font-size:13px}
+.connector{width:2px;height:18px;background:var(--line2)}
+.settings{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:14px}
+.banner{border:1px solid var(--err);background:color-mix(in srgb,var(--err) 8%,transparent);border-radius:var(--r);padding:10px 14px;margin-bottom:14px}
+.banner.ok{border-color:color-mix(in srgb,var(--ok) 55%,transparent);background:color-mix(in srgb,var(--ok) 7%,transparent)}
+
+/* ---------- accounts */
+.acc{display:grid;grid-template-columns:repeat(auto-fill,minmax(390px,1fr));gap:14px}
+.toolrow{border:1px solid var(--line);border-radius:var(--r);padding:8px 12px;margin-bottom:6px;background:var(--bg)}
+.toolrow .thead{display:flex;align-items:center;gap:10px;cursor:pointer;min-height:30px}
+.toolrow .thead b{white-space:nowrap}
+.toolrow .tdesc{color:var(--muted);font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.toolrow .tbody{display:none;padding:8px 0 4px}
+.toolrow.open .tbody{display:block}
+.toolrow.open .tdesc{white-space:normal}
+.rolesrow{gap:6px;font-size:12.5px}
+.rtog{padding:3px 10px;border-radius:99px;font-size:12.5px;background:none;border:1px solid var(--line2);color:var(--muted)}
+.rtog.on{background:var(--raise);color:var(--ink);border-color:var(--human)}
+.tbool{gap:6px;font-size:13px;align-self:center}
+[hidden]{display:none!important}
+.psrc{font-size:11px;color:var(--faint);font-weight:400;margin-left:4px}
+.act{border-top:1px solid var(--line);padding:10px 0}
+.act:first-of-type{border-top:0}
+.act .md{font-size:13px;background:var(--bg);border-radius:8px;padding:8px 12px;margin:6px 0}
+.pick{font-family:var(--mono);font-size:12px;padding:4px 8px;border-radius:5px;cursor:pointer}
+.pick:hover{background:var(--raise)} .pick.sel{background:var(--raise);color:var(--ink)} .pick.off{opacity:.45;cursor:default}
+.modal{position:fixed;inset:0;background:#0008;display:grid;place-items:center;z-index:60}
+.modal .panel{width:min(780px,94vw)}
+.modal textarea{min-height:380px;font-family:var(--mono);font-size:12.5px}
+
+@media (max-width: 900px){
+  .runhead{grid-template-columns:1fr} .stats{text-align:left} .lower{grid-template-columns:1fr}
+  .stepper .lb{display:none} .stepper li.cur .lb,.stepper li.wait .lb{display:inline}
+  .runrow{grid-template-columns:1fr} .top{gap:12px;padding:0 14px} main{padding:18px 14px 60px} .providers{display:none}
+  .group,.mcard{min-width:0;width:100%}
+}
+@media (prefers-reduced-motion: reduce){ *{animation:none!important;transition:none!important} }
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="brand" aria-label="Brigade">
+    <svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><circle cx="4" cy="11" r="3" fill="var(--lead)"/><circle cx="11" cy="11" r="3" fill="var(--dev)"/><circle cx="18" cy="11" r="3" fill="var(--reviewer)"/><path d="M7 11h1M14 11h1" stroke="var(--faint)" stroke-width="2"/></svg>
+    Brigade
+  </div>
+  <nav class="nav"><a href="#/tasks" id="nav-runs">Tasks</a><a href="#/team" id="nav-team">Team</a><a href="#/connections" id="nav-acc">Connections</a></nav>
+  <a class="providers" id="pills" href="#/connections" title="Sign-in status"></a>
+</header>
+<main id="app"></main>
+<div class="scrim" id="scrim"></div>
+<aside class="drawer" id="drawer" aria-label="Step details"></aside>
+
+<script>
+/* =================================================================== basics */
+const $ = (s, el=document) => el.querySelector(s);
+const $$ = (s, el=document) => [...el.querySelectorAll(s)];
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const md = s => window.marked ? marked.parse(s || "") : `<pre>${esc(s)}</pre>`;
+async function api(path, opts={}) {
+  const r = await fetch(path, {headers:{"Content-Type":"application/json"}, ...opts, body: opts.body ? JSON.stringify(opts.body) : undefined});
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(data.detail || r.statusText);
+  return data;
+}
+const initials = id => { const p = String(id).split(/[-_ ]/).filter(Boolean); return ((p[0]||"?")[0] + (p[1]? p[1][0] : "")).toUpperCase(); };
+const ROLE_VI = {lead:"Lead", researcher:"Researcher", dev:"Dev", tester:"Tester", reviewer:"Reviewer"};
+const ROLES = ["lead","researcher","dev","tester","reviewer"];
+const TYPE_LABEL = {auto:"Auto", build:"Build", quickfix:"Quick fix", research:"Research", report:"Report", review:"Review MR"};
+const TYPE_NEEDS = {auto:[], build:["dev"], quickfix:["dev"], research:["researcher"], report:[], review:["reviewer"]};
+const OUT_KINDS = [["mr","Merge request","New MR, or the existing one updated"],["worktree","Worktree","Code on a branch, checked out next to the repo for you, no MR"],
+  ["report","Report","Markdown report you read in the app"],["dashboard","Dashboard","Self-contained HTML page with charts and tables"],
+  ["review","Review findings","Problems found in an MR or branch"],["answer","Answer only","A direct answer in the lead's summary"]];
+function outputPicker(id, sel = [], note = ""){
+  return `<div class="outpick" id="${id}"><div class="outhead">Output <span class="faint">optional; leave empty and the lead decides</span></div>
+    <div class="outchips">${OUT_KINDS.map(([k, l, d]) => `<label class="ochip" title="${esc(d)}"><input type="checkbox" value="${k}" ${sel.includes(k) ? "checked" : ""}><span>${l}</span></label>`).join("")}</div>
+    <input class="onote" placeholder="Details, e.g. dashboard of weekly sales by region, or MR into feat/sales-report" value="${esc(note)}"></div>`;
+}
+const fmtSize = n => n == null ? "" : n < 1024 ? `${n} B` : n < 1048576 ? `${(n/1024).toFixed(0)} KB` : `${(n/1048576).toFixed(1)} MB`;
+function resourcePicker(id, note = ""){
+  return `<div class="respick" id="${id}"><div class="outhead">Resources <span class="faint">${note || "docs, specs or files outside the repo; the team reads them, never changes them"}</span></div>
+    <div class="reslist"></div>
+    <div class="row resrow"><input class="respath mono" list="${id}-dl" placeholder="Path to a file or folder, e.g. ~/Documents/specs/feature-spec.md" autocomplete="off">
+      <datalist id="${id}-dl"></datalist><button class="resadd">Add</button>
+      <label class="btnlike">Upload files<input type="file" multiple hidden></label></div>
+    <div class="resdrop faint">…or drop files here</div><div class="resmsg"></div></div>`;
+}
+function bindResources(el){
+  el._items = [];
+  const draw = () => {
+    $(".reslist", el).innerHTML = el._items.map((r, i) => `<div class="resitem"><span class="resname">${esc(r.name)}${r.is_dir ? "/" : ""}</span>
+      <span class="faint mono resp">${r.upload ? "uploaded from this computer" : esc(r.path)}</span><span class="faint">${fmtSize(r.size)}${r.skipped ? ` · ${r.skipped} skipped` : ""}</span>
+      <select data-rmode="${i}" title="Copy: the team gets a snapshot. Link: read in place (for big folders)">
+        <option value="copy" ${r.mode === "copy" ? "selected" : ""} ${r.too_big ? "disabled" : ""}>Copy</option><option value="link" ${r.mode === "link" ? "selected" : ""}>Link</option></select>
+      <button class="ghost icon" data-rdel="${i}" aria-label="Remove ${esc(r.name)}">×</button></div>`).join("");
+    $$("[data-rmode]", el).forEach(x => x.onchange = () => el._items[+x.dataset.rmode].mode = x.value);
+    $$("[data-rdel]", el).forEach(x => x.onclick = e => { e.preventDefault(); el._items.splice(+x.dataset.rdel, 1); draw(); });
+  };
+  const msg = t => $(".resmsg", el).innerHTML = t ? `<span class="err">${esc(t)}</span>` : "";
+  const add = async () => { const v = $(".respath", el).value.trim(); if (!v) return;
+    try { const st = await api(`/api/fs/stat?path=${encodeURIComponent(v)}`);
+      if (!st.exists) return msg(`Not found: ${v}`);
+      if (el._items.some(r => r.path === st.path)) return msg("Already added");
+      el._items.push({...st, mode: st.too_big ? "link" : "copy"}); $(".respath", el).value = ""; msg(""); draw();
+    } catch (e) { msg(e.message); } };
+  $(".resadd", el).onclick = e => { e.preventDefault(); add(); };
+  $(".respath", el).onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); add(); } };
+  let t; $(".respath", el).oninput = () => { clearTimeout(t); t = setTimeout(async () => {
+    try { const r = await api(`/api/fs/complete?prefix=${encodeURIComponent($(".respath", el).value)}`);
+      $("datalist", el).innerHTML = r.items.map(x => `<option value="${esc(x)}">`).join(""); } catch {} }, 200); };
+  const upload = async files => { for (const f of files) {
+      msg(""); $(".resdrop", el).textContent = `Uploading ${f.name}…`;
+      const r = await fetch("/api/uploads", {method:"POST", body:f, headers:{"X-Filename": encodeURIComponent(f.name), "Content-Type":"application/octet-stream"}});
+      if (!r.ok) { msg(`${f.name}: ${(await r.json().catch(() => ({}))).detail || r.statusText}`); continue; }
+      const j = await r.json(); el._items.push({path:j.path, name:j.name, size:j.size, mode:"copy", upload:true}); draw(); }
+    $(".resdrop", el).textContent = "…or drop files here"; };
+  $("input[type=file]", el).onchange = e => upload([...e.target.files]);
+  el.ondragover = e => { e.preventDefault(); el.classList.add("drag"); };
+  el.ondragleave = () => el.classList.remove("drag");
+  el.ondrop = e => { e.preventDefault(); el.classList.remove("drag"); upload([...e.dataTransfer.files]); };
+  draw();
+}
+const readResources = el => (el && el._items || []).map(r => ({path: r.path, mode: r.mode}));
+const readOutputs = el => ({outputs: $$('input[type=checkbox]:checked', el).map(c => c.value), output_note: $(".onote", el).value});
+const PB_LABEL = {build:"Build", quickfix:"Quick fix", research:"Research", report:"Report / dashboard", review:"Review MR", fix:"Fix review findings"};
+const dur = (a, b) => { if (!a) return ""; const [h1,m1,s1]=a.split(":").map(Number); const [h2,m2,s2]=(b||new Date().toTimeString().slice(0,8)).split(":").map(Number);
+  let s = (h2*3600+m2*60+s2)-(h1*3600+m1*60+s1); if (s<0) s+=86400; return s<60? `${s}s` : s<3600? `${Math.floor(s/60)}m ${s%60}s` : `${Math.floor(s/3600)}h ${Math.floor(s%3600/60)}m`; };
+const minutesSince = iso => iso ? Math.max(0, Math.round((Date.now() - new Date(iso).getTime())/60000)) : 0;
+const fmtMin = m => m < 60 ? `${m} min` : `${Math.floor(m/60)}h ${m%60}m`;
+
+let META = null, ACC = null, ACC_LOADING = null, TOOLS = null, ES = null, TICK = null;
+async function meta(){ META = await api("/api/meta"); return META; }
+
+/* =================================================================== router */
+async function route(){
+  if (ES){ ES.close(); ES = null; } clearInterval(TICK); closeDrawer();
+  // old links (#/accounts, #/runs, #/run/<id>) still work
+  const legacy = location.hash.replace(/^#\/accounts/, "#/connections").replace(/^#\/runs?(\/|$)/, "#/tasks$1");
+  if (legacy !== location.hash){ history.replaceState(null, "", legacy); }
+  const h = location.hash || "#/connections";
+  for (const [id, p] of [["nav-runs","#/tasks"],["nav-team","#/team"],["nav-acc","#/connections"]])
+    $("#"+id).classList.toggle("on", h.startsWith(p));
+  await meta();
+  if (h.startsWith("#/connections")) return accountsView();
+  if (h.startsWith("#/team")) return teamView(decodeURIComponent(h.split("/")[2] || ""));
+  if (h.startsWith("#/tasks/") && h.split("/")[2]) return runView(decodeURIComponent(h.split("/")[2]));
+  return runsView();
+}
+window.addEventListener("hashchange", route);
+
+/* =================================================================== accounts */
+async function loadAccounts(refresh=false){
+  if (ACC_LOADING && !refresh) return ACC_LOADING;
+  renderPills(true);
+  ACC_LOADING = api(`/api/accounts${refresh?"?refresh=1":""}`).then(a => { ACC = a; renderPills(); return a; }).finally(() => { ACC_LOADING = null; });
+  return ACC_LOADING;
+}
+function renderPills(loading=false){
+  const el = $("#pills");
+  if (!ACC){ el.innerHTML = loading ? `<span class="chip"><span class="spin"></span> checking sign-in</span>` : ""; return; }
+  el.innerHTML = Object.entries(ACC).map(([k,a]) => `<span class="chip ${a.logged_in?"ok":"bad"}" title="${esc(a.detail)}"><span class="d"></span>${esc(k)}</span>`).join("");
+}
+async function loadTools(){ if (!TOOLS) TOOLS = await api("/api/tools"); return TOOLS; }
+
+async function accountsView(){
+  $("#app").innerHTML = `
+    <div class="row"><h1 class="grow" style="font-size:22px">Connections</h1><button id="accall">Recheck all</button></div>
+    <p class="muted" style="max-width:760px">Each CLI signs in with its own subscription. You don't need all three: when building a team you can only pick providers that are signed in.</p>
+    <div id="accready"></div>
+    <div class="acc" id="acclist"><div class="panel muted"><span class="spin"></span> Checking… agy takes a few seconds because it runs <code>agy models</code>.</div></div>
+    <div class="section-title">Tools and credentials</div>
+    <p class="muted" style="margin-top:-4px">Check credentials before assigning work. Tools are only granted to agents when you create a task.</p>
+    <div class="panel" id="acctools"></div>
+    <div class="section-title">Model catalog</div><div id="catalog"></div>`;
+  $("#accall").onclick = async () => { $("#acclist").innerHTML = '<div class="panel muted"><span class="spin"></span> Checking…</div>'; await loadAccounts(true); await meta(); drawAccounts(); drawCatalog(); };
+  drawCatalog();
+  loadTools().then(() => toolsPicker($("#acctools"), [], "check"));
+  await loadAccounts(); drawAccounts();
+}
+function drawAccounts(){
+  const ok = Object.entries(ACC).filter(([,a]) => a.logged_in).map(([k]) => k);
+  $("#accready").innerHTML = `<div class="banner ${ok.length?"ok":""}">${ok.length
+    ? `Ready: <b>${ok.map(esc).join(", ")}</b>. <a href="#/team">Build a team</a>`
+    : "No provider is signed in yet."}</div>`;
+  $("#acclist").innerHTML = Object.entries(ACC).map(([k,a]) => `<div class="panel">
+    <div class="row"><h3 class="grow" style="font-size:15px">${esc(a.label)}</h3>
+      <span class="chip ${a.logged_in?"ok":"bad"}"><span class="d"></span>${!a.installed?"not installed":a.logged_in?"signed in":"signed out"}</span></div>
+    <div class="muted" style="font-size:12.5px;margin:6px 0 8px">${esc(a.version||"")}${a.path?` <span class="faint">${esc(a.path)}</span>`:""}</div>
+    <div class="mono" style="white-space:pre-wrap;color:var(--muted);max-height:120px;overflow:auto">${esc(a.detail)}</div>
+    <div class="row" style="margin-top:12px">
+      ${a.installed?`<button class="${a.logged_in?"":"primary"}" data-login="${k}">${a.logged_in?"Sign in again":"Sign in"}</button>`:""}
+      <button data-check="${k}">${k==="agy"?"Check and load models":"Recheck"}</button>
+      <span class="faint" style="font-size:12px">checked at ${esc(a.checked_at)}</span></div>
+    <div class="muted" data-msg="${k}" style="font-size:12.5px;margin-top:8px"></div></div>`).join("");
+  $$("[data-login]").forEach(b => b.onclick = async () => {
+    const k = b.dataset.login, r = await api(`/api/accounts/${k}/login`, {method:"POST"});
+    $(`[data-msg="${k}"]`).innerHTML = r.opened ? `Opened Terminal running <code>${esc(r.command)}</code>. Then click Recheck.` : `Run <code>${esc(r.command)}</code> in a terminal. ${esc(r.detail||"")}`;
+  });
+  $$("[data-check]").forEach(b => b.onclick = async () => {
+    const k = b.dataset.check; b.disabled = true; b.innerHTML = '<span class="spin"></span> checking';
+    try { ACC[k] = {...ACC[k], ...(await api(`/api/accounts/${k}/check`, {method:"POST"}))}; } catch(e){ alert(e.message); }
+    renderPills(); await meta(); drawAccounts(); drawCatalog();
+  });
+}
+function drawCatalog(){
+  $("#catalog").innerHTML = Object.entries(META.providers).map(([k,p]) => `<div class="panel" style="margin-bottom:12px">
+    <div class="row" style="margin-bottom:8px"><h3 class="grow" style="font-size:14px">${esc(p.label)}</h3>
+      <span class="faint" style="font-size:12px">${p.models_updated?`loaded from CLI at ${esc(p.models_updated)}`:"default catalog from config/providers.yaml"}</span></div>
+    <table class="t"><tr><th>Model</th><th>CLI model ID</th><th>Effort</th><th>Notes</th></tr>
+    ${p.models.filter(m => m.id).map(m => `<tr><td>${esc(m.label)}</td><td class="mono">${esc(m.id)}</td>
+      <td class="muted">${esc((m.efforts||[]).join(", ")||"part of the ID")}</td><td class="muted">${esc(m.note||"")}</td></tr>`).join("")}</table></div>`).join("");
+}
+
+/* =================================================================== tools picker */
+const TOOLCHECK = {};
+const PSRC = {".env":"from .env", env:"from your shell", detected:"detected"};
+const truthy = v => v === true || ["yes","true","1","on"].includes(String(v).trim().toLowerCase());
+/* mode: grant (task / team defaults: checkbox + roles), check (Connections: set up and check only).
+   opts.only: show just these tool ids. Params: your default (shell env > Brigade .env > detected > tools.yaml) < given. */
+function toolsPicker(el, current=[], mode="grant", opts={}){
+  const cur = Object.fromEntries((current||[]).map(g => [g.id, g]));
+  const ids = Object.keys(TOOLS).filter(id => !opts.only || opts.only.includes(id));
+  if (!ids.length){ el.innerHTML = '<span class="muted">No tools are defined in config/tools.yaml.</span>'; return; }
+  const chip = id => { const r = TOOLCHECK[id]; return !r ? "" : `<span class="chip ${r.ok ? "ok" : "bad"}" title="${esc(r.detail)}"><span class="d"></span>${r.ok ? "usable" : "not usable"}</span>`; };
+  el.innerHTML = ids.map(id => {
+    const t = TOOLS[id], g = cur[id], on = !!g, roles = g ? g.roles : (t.default_roles || ROLES);
+    const params = {...Object.fromEntries(Object.entries(t.params||{}).map(([k, sp]) => [k, sp.default ?? ""])), ...((g && g.params) || {})};
+    const src = (k, spec) => `<span class="psrc" data-src="${esc(k)}" title="Default from ${esc(spec.env_key || "")}">${PSRC[spec.source] || ""}</span>`;
+    const pin = ([k, spec]) => spec.type === "bool"
+      ? `<label class="row tbool"><input type="checkbox" data-param="${esc(k)}" data-bool ${truthy(params[k]) ? "checked" : ""}> ${esc(spec.label || k)} ${src(k, spec)}</label>`
+      : `<label class="f"><span>${esc(spec.label||k)} ${src(k, spec)}</span><span class="row" style="gap:4px;flex-wrap:nowrap"><input data-param="${esc(k)}" value="${esc(params[k] ?? "")}" placeholder="${esc(spec.placeholder || "")}" style="width:${spec.choices?250:180}px">
+        ${spec.choices?`<button class="ghost" data-choices="${esc(k)}" title="Load options from this machine or account">Load options</button>`:""}</span></label>`;
+    return `<div class="toolrow ${on || mode === "check" && opts.open ? "open" : ""}" data-tool="${esc(id)}">
+      <div class="thead">
+        ${mode === "grant" ? `<input type="checkbox" data-on ${on ? "checked" : ""} aria-label="Grant ${esc(t.label)}">` : ""}
+        <b>${esc(t.label)}</b><span class="tdesc">${esc(t.description)}</span><span class="grow"></span>
+        <span data-tchip>${chip(id)}</span>
+        ${mode === "check" ? `<button class="ghost" data-texp aria-expanded="false">Set up</button>` : ""}
+      </div>
+      <div class="tbody">
+        ${mode === "grant" ? `<div class="row rolesrow"><span class="faint">Grant to</span>${ROLES.map(r => `<button type="button" class="rtog ${roles.includes(r) ? "on" : ""}" data-role="${r}" aria-pressed="${roles.includes(r)}">${ROLE_VI[r]}</button>`).join("")}</div>` : ""}
+        <div class="row" style="margin-top:8px;align-items:flex-end">${Object.entries(t.params||{}).map(pin).join("")}
+          <button data-tcheck>Check</button>${t.login?`<button data-tlogin title="${esc(t.login)}" ${TOOLCHECK[id] && TOOLCHECK[id].ok ? "hidden" : ""}>Sign in</button>`:""}
+          ${t.connect?`<button class="primary" data-tconnect ${TOOLCHECK[id] && TOOLCHECK[id].ok ? "hidden" : ""}>Connect</button><button class="ghost" data-tdisconnect ${TOOLCHECK[id] && TOOLCHECK[id].ok ? "" : "hidden"}>Disconnect</button>`:""}
+          ${Object.keys(t.params||{}).length ? `<button class="ghost" data-tsave title="Write these values to Brigade's .env so every new task starts with them">Save as default</button>` : ""}</div>
+        <div data-tchoices style="margin-top:8px"></div><div data-tres style="font-size:12.5px;margin-top:6px"></div></div></div>`;
+  }).join("");
+  $$(".toolrow", el).forEach(row => {
+    const id = row.dataset.tool, cb = $("[data-on]", row);
+    const params = () => toolParams(row);
+    const head = $(".thead", row);
+    if (cb) cb.onchange = () => row.classList.toggle("open", cb.checked);
+    head.onclick = e => { if (e.target.closest("input,button,a,label")) return;
+      if (cb){ cb.checked = !cb.checked; cb.onchange(); } else row.classList.toggle("open"); };
+    const xb = $("[data-texp]", row); if (xb) xb.onclick = e => { e.preventDefault(); row.classList.toggle("open"); xb.setAttribute("aria-expanded", row.classList.contains("open")); xb.textContent = row.classList.contains("open") ? "Close" : "Set up"; };
+    $$("[data-role]", row).forEach(b => b.onclick = () => { b.classList.toggle("on"); b.setAttribute("aria-pressed", b.classList.contains("on")); });
+    const showAuth = ok => { const l = $("[data-tlogin]", row), c = $("[data-tconnect]", row), d = $("[data-tdisconnect]", row);
+      if (l) l.hidden = ok; if (c) c.hidden = ok; if (d) d.hidden = !ok; };
+    const runCheck = async quiet => { const out = $("[data-tres]", row); if (!quiet) out.innerHTML = '<span class="spin"></span> checking';
+      try { const r = await api(`/api/tools/${id}/check`, {method:"POST", body:{params:params()}}); TOOLCHECK[id] = r; $("[data-tchip]", row).innerHTML = chip(id); showAuth(r.ok);
+        if (quiet) { out.innerHTML = `<span class="faint">${esc(r.detail)}</span>`; return r; }
+        out.innerHTML = `<span class="${r.ok?"":"err"}">${r.ok?"Usable":"Not usable"}: <span class="mono">${esc(r.detail)}</span></span>${r.minutes_left!=null?` <span class="chip ${r.minutes_left<30?"wait":"ok"}">credential valid for ${fmtMin(r.minutes_left)}</span>`:""}${!r.ok && r.login_hint ? `<div class="faint" style="margin-top:4px">${esc(r.login_hint)}</div>` : ""}`;
+        return r;
+      } catch(err){ out.innerHTML = `<span class="err">${esc(err.message)}</span>`; } };
+    $("[data-tcheck]", row).onclick = e => { e.preventDefault(); runCheck(false); };
+    if (mode === "check" && TOOLS[id].auto_check && !TOOLCHECK[id]) runCheck(true);
+    const cb2 = $("[data-tconnect]", row);
+    if (cb2) cb2.onclick = async e => { e.preventDefault(); const out = $("[data-tres]", row);
+      const win = window.open("about:blank", "_blank");
+      try { const r = await api("/api/atlassian/connect", {method:"POST", body:{}});
+        if (win) win.location = r.url;
+        out.innerHTML = (win ? "" : `<a href="${esc(r.url)}" target="_blank" rel="noopener">Open the Atlassian sign-in page</a>`)
+          + '<div class="muted"><span class="spin"></span> Sign in and click Accept in the Atlassian tab. This updates by itself.</div>';
+        const t0 = Date.now();
+        const poll = async () => { const st = await api("/api/atlassian/status?force=true").catch(() => ({}));
+          if (st.connected) return runCheck(false);
+          if (Date.now() - t0 < 180000) setTimeout(poll, 3000); else out.innerHTML = '<span class="err">Not connected yet. Click Connect to try again.</span>'; };
+        setTimeout(poll, 3000);
+      } catch(err){ if (win) win.close(); out.innerHTML = `<span class="err">${esc(err.message)}</span>`; } };
+    const db = $("[data-tdisconnect]", row);
+    if (db) db.onclick = async e => { e.preventDefault(); if (!confirm("Disconnect Atlassian? Tasks lose Jira access until you connect again.")) return;
+      await api("/api/atlassian/disconnect", {method:"POST"}); delete TOOLCHECK[id]; runCheck(false); };
+    const sb = $("[data-tsave]", row);
+    if (sb) sb.onclick = async e => { e.preventDefault(); const out = $("[data-tres]", row);
+      try { const r = await api(`/api/tools/${id}/defaults`, {method:"POST", body:{params:params()}});
+        const vals = params();
+        Object.entries(TOOLS[id].params || {}).forEach(([k, p]) => { if (!r.keys.includes(p.env_key)) return;
+          p.default = vals[k]; p.source = ".env"; const x = $(`[data-src="${CSS.escape(k)}"]`, row); if (x) x.textContent = PSRC[".env"]; });
+        out.innerHTML = r.keys.length ? `Saved to <span class="mono">${esc(r.file)}</span>: <span class="mono">${r.keys.map(esc).join(", ")}</span>. New tasks start with these values.`
+          : "Nothing to save: these are already your defaults.";
+      } catch(err){ out.innerHTML = `<span class="err">${esc(err.message)}</span>`; } };
+    const lb = $("[data-tlogin]", row);
+    if (lb) lb.onclick = async e => { e.preventDefault(); const out = $("[data-tres]", row);
+      try { const r = await api(`/api/tools/${id}/login`, {method:"POST", body:{params:params()}});
+        out.innerHTML = (r.opened ? `Opened Terminal running <code>${esc(r.command)}</code>. Then click Check.` : `Run <code>${esc(r.command)}</code> in a terminal, then click Check.`)
+          + (r.hint ? `<div class="faint" style="margin-top:4px">${esc(r.hint)}</div>` : "");
+      } catch(err){ out.innerHTML = `<span class="err">${esc(err.message)}</span>`; } };
+    $$("[data-choices]", row).forEach(b => b.onclick = async e => {
+      e.preventDefault(); const k = b.dataset.choices, box = $("[data-tchoices]", row);
+      box.innerHTML = '<span class="muted"><span class="spin"></span> loading</span>';
+      try {
+        const repo = ($("#rrepo")||{}).value;
+        const opts = await api(`/api/tools/${id}/choices/${k}`, {method:"POST", body:{params:params(), repos: repo?[repo]:[]}});
+        box.innerHTML = opts.length ? opts.map(o => `<div class="pick ${o.ok?"":"off"}" data-pick="${esc(o.value)}" title="${esc(o.note||"")}">${esc(o.label)}</div>`).join("") : '<span class="muted">Nothing found.</span>';
+        $$(".pick:not(.off)", box).forEach(d => d.onclick = () => { $(`[data-param="${k}"]`, row).value = d.dataset.pick; $$(".pick", box).forEach(x => x.classList.toggle("sel", x === d)); });
+      } catch(err){ box.innerHTML = `<span class="err">${esc(err.message)}</span>`; }
+    });
+  });
+}
+function toolParams(row){
+  return Object.fromEntries($$("[data-param]", row).map(i => [i.dataset.param, i.dataset.bool !== undefined ? (i.checked ? "yes" : "no") : i.value]));
+}
+function readGrants(el){
+  return $$(".toolrow", el).filter(r => $("[data-on]", r)?.checked).map(row => {
+    const g = { id: row.dataset.tool, roles: $$("[data-role]", row).filter(b => b.classList.contains("on")).map(b => b.dataset.role), params: toolParams(row) };
+    return g; }).filter(g => g.roles.length);
+}
+function grantsSummary(list){ return list.length ? list.map(g => (TOOLS[g.id] || {}).label || g.id).join(", ") : "none"; }
+
+/* =================================================================== team */
+let TEAM = null, TEAMNAME = "";
+function modelInfo(provider, id){ return ((META.providers[provider]||{models:[]}).models||[]).find(x => x.id === (id||"")) || null; }
+async function teamView(name){
+  $("#app").innerHTML = '<div class="panel muted"><span class="spin"></span> Loading team and sign-in status…</div>';
+  const [teams] = await Promise.all([api("/api/teams"), loadAccounts()]);
+  TEAMNAME = name || (teams[0] && teams[0].name) || "default";
+  try { TEAM = await api(`/api/teams/${TEAMNAME}`); } catch { TEAM = {name: TEAMNAME, description: "", members: [], settings: {}}; }
+  TEAM.settings = Object.assign({plan_gate:"lead",max_plan_rounds:2,max_review_rounds:3,reviewer_fresh_session:true,lead_final_review:true,
+    step_timeout_min:45,lead_intake:true,review_staffing:false,max_redo:1,intake_quickfix:false,test_command:"",test_fix_attempts:1,max_arbitrations:1,research_mode:"lead",max_research_rounds:1,report_language:"Vietnamese",mr:{enabled:true,tool:"glab",draft:true,remote:"origin"}}, TEAM.settings || {});
+  $("#app").innerHTML = `
+    <div class="row" style="margin-bottom:18px">
+      <h1 style="font-size:22px">Team</h1>
+      <select id="teamsel" style="margin-left:8px">${teams.map(t => `<option ${t.name===TEAMNAME?"selected":""}>${esc(t.name)}</option>`).join("")}</select>
+      <button class="ghost" id="newteam">Duplicate as new team</button><span class="grow"></span><span id="teammsg"></span>
+      <button class="ghost danger" id="delteam">Delete team</button><button class="primary" id="saveteam">Save team</button></div>
+    <div class="panel"><label class="f">Description<input id="tdesc" value="${esc(TEAM.description||"")}"></label><div class="org" id="org"></div></div>
+    <div class="section-title">How the team works</div><div class="panel settings" id="settings"></div>
+    <div class="section-title">Default tools</div>
+    <p class="muted" style="margin-top:-4px">Pre-selected on every new task of this team, and used when the lead asks for a tool. You can still change them per task.</p>
+    <div class="panel" id="deftools"></div>`;
+  $("#teamsel").onchange = e => location.hash = `#/team/${e.target.value}`;
+  $("#newteam").onclick = async () => { const n = prompt("New team name (lowercase letters, digits, dashes):"); if (!n) return;
+    const copy = JSON.parse(JSON.stringify(TEAM)); copy.name = n;
+    try { await api(`/api/teams/${n}`, {method:"PUT", body: copy}); location.hash = `#/team/${n}`; } catch(e){ alert(e.message); } };
+  $("#delteam").onclick = async () => { if (!confirm(`Delete team ${TEAMNAME}?`)) return; await api(`/api/teams/${TEAMNAME}`, {method:"DELETE"}); location.hash = "#/team"; };
+  loadTools().then(() => toolsPicker($("#deftools"), TEAM.settings.tools || []));
+  $("#saveteam").onclick = async () => { const msg = $("#teammsg");
+    if ($("#deftools .toolrow")) TEAM.settings.tools = readGrants($("#deftools"));
+    try { await api(`/api/teams/${TEAMNAME}`, {method:"PUT", body: TEAM}); msg.innerHTML = '<span class="chip ok">Saved</span>'; }
+    catch(e){ msg.innerHTML = `<span class="err">${esc(e.message)}</span>`; } };
+  $("#tdesc").oninput = e => TEAM.description = e.target.value;
+  renderOrg(); renderSettings();
+}
+function memberCard(m, idx){
+  const models = (META.providers[m.provider] || {models:[{id:"",label:"default"}]}).models;
+  const info = modelInfo(m.provider, m.model), isCustom = m.model && !info;
+  const efforts = info ? (info.efforts || []) : [...new Set(models.flatMap(x => x.efforts || []))];
+  return `<div class="mcard ${m.role}">
+    <div class="row" style="margin-bottom:10px"><span class="av ${m.role}">${esc(initials(m.id))}</span>
+      <input data-i="${idx}" data-k="id" value="${esc(m.id)}" style="font-weight:600;width:150px"><span class="muted" style="font-size:12.5px">${ROLE_VI[m.role]}</span>
+      <span class="grow"></span><button class="ghost danger" data-rm="${idx}" title="Remove this member">Remove</button></div>
+    <div class="grid">
+      <span>Provider</span><select data-i="${idx}" data-k="provider">${Object.entries(META.providers).map(([k,v]) => {
+        const off = ACC && ACC[k] && !ACC[k].logged_in;
+        return `<option value="${k}" ${k===m.provider?"selected":""} ${off && k!==m.provider?"disabled":""}>${esc(v.label)}${off?" (signed out)":""}</option>`; }).join("")}</select>
+      <span>Model</span><select data-i="${idx}" data-k="modelsel">${models.map(x =>
+          `<option value="${esc(x.id)}" ${(!isCustom && x.id===(m.model||""))?"selected":""}>${esc(x.label)}${x.id&&x.label!==x.id?` (${esc(x.id)})`:""}</option>`).join("")}
+          <option value="__custom" ${isCustom?"selected":""}>Other model ID…</option></select>
+      ${isCustom ? `<span></span><input data-i="${idx}" data-k="model" value="${esc(m.model)}" placeholder="model id">` : ""}
+      ${info && info.note ? `<span></span><span class="faint" style="font-size:12px">${esc(info.note)}</span>` : ""}
+      ${efforts.length ? `<span>Effort</span><select data-i="${idx}" data-k="effort"><option value="">default</option>${efforts.map(e => `<option ${e===m.effort?"selected":""}>${esc(e)}</option>`).join("")}</select>` : ""}
+      <span>Focus</span><textarea data-i="${idx}" data-k="focus" placeholder="Optional. What this member should focus on, e.g. only logic and edge cases">${esc(m.focus||"")}</textarea>
+      <span>Rules</span><div class="row" style="gap:4px;flex-wrap:nowrap"><select data-i="${idx}" data-k="rules" style="flex:1"><option value="">none</option>${META.rules.map(r =>
+          `<option ${r===m.rules?"selected":""}>${esc(r)}</option>`).join("")}</select><button class="ghost" data-edit="${esc(m.rules||"")}">Edit</button></div>
+    </div></div>`;
+}
+function renderOrg(){
+  const by = r => TEAM.members.map((m,i) => [m,i]).filter(([m]) => m.role === r);
+  const group = role => { const lim = META.roles[role], list = by(role);
+    return `<div class="group"><div class="gh"><span>${lim.label} <span class="faint">${list.length}/${lim.max}${lim.min?"":" · optional"}</span></span>
+      <button class="ghost" data-add="${role}" ${list.length>=lim.max?"disabled":""}>Add ${lim.label.toLowerCase()}</button></div>${lim.duty?`<div class="gduty">${esc(lim.duty)}</div>`:""}
+      <div class="cards">${list.map(([m,i]) => memberCard(m,i)).join("") || '<span class="faint">No one yet.</span>'}</div></div>`; };
+  const off = TEAM.members.filter(m => ACC && ACC[m.provider] && !ACC[m.provider].logged_in);
+  $("#org").innerHTML = (off.length ? `<div class="banner" style="width:100%;margin-top:14px">${off.map(m => `<b>${esc(m.id)}</b>`).join(", ")} use a provider that isn't signed in. Change the provider or <a href="#/connections">sign in</a>, otherwise this team can't run.</div>` : "")
+    + `<div class="tier" style="margin-top:14px">${group("lead")}${META.roles.researcher?group("researcher"):""}</div><div class="connector"></div><div class="tier">${group("dev")}${META.roles.tester?group("tester"):""}${group("reviewer")}</div>`;
+  const org = $("#org");
+  $$("[data-k]", org).forEach(el => el.onchange = el.oninput = () => {
+    const m = TEAM.members[+el.dataset.i], k = el.dataset.k;
+    if (k === "modelsel"){ m.model = el.value === "__custom" ? (m.model || "my-model") : el.value;
+      const inf = modelInfo(m.provider, m.model); if (inf && m.effort && !(inf.efforts||[]).includes(m.effort)) m.effort = ""; return renderOrg(); }
+    m[k] = el.value; if ((k === "effort" || k === "focus") && !m[k].trim()) delete m[k];
+    if (k === "provider"){ m.model = ""; delete m.effort; renderOrg(); }
+  });
+  $$("[data-add]", org).forEach(b => b.onclick = () => {
+    const role = b.dataset.add, n = TEAM.members.filter(m => m.role === role).length + 1;
+    let id = role === "lead" ? "lead" : `${{dev:"dev",reviewer:"rev",researcher:"res",tester:"test"}[role]}-${n}`; while (TEAM.members.some(m => m.id === id)) id += "x";
+    const firstOk = Object.keys(META.providers).find(k => !ACC || !ACC[k] || ACC[k].logged_in) || Object.keys(META.providers)[0];
+    TEAM.members.push({id, role, provider: firstOk, model: "", rules: {lead:"lead.md",dev:"dev.md",reviewer:"review.md",researcher:"research.md",tester:"tester.md"}[role]}); renderOrg(); });
+  $$("[data-rm]", org).forEach(b => b.onclick = () => { TEAM.members.splice(+b.dataset.rm,1); renderOrg(); });
+  $$("[data-edit]", org).forEach(b => b.onclick = () => editRules(b.dataset.edit));
+}
+function renderSettings(){
+  const s = TEAM.settings, F = (l, h, hint="") => `<label class="f">${l}${h}${hint?`<span class="faint" style="font-size:11.5px">${hint}</span>`:""}</label>`;
+  const yn = (attr, key, val) => `<select ${attr}="${key}" data-bool><option value="true" ${val?"selected":""}>Yes</option><option value="false" ${!val?"selected":""}>No</option></select>`;
+  $("#settings").innerHTML =
+    F("Plan approval", `<select data-s="plan_gate">${[["lead","Lead approves, asks you when needed"],["human","You approve"],["skip","Skip planning"]].map(([v,l])=>`<option value="${v}" ${s.plan_gate===v?"selected":""}>${l}</option>`).join("")}</select>`) +
+    F("Review lead's staffing by default", yn("data-s","review_staffing",s.review_staffing), "You approve who works on each task before the team starts; can be changed per task") +
+    F("Lead's redo passes for reports", `<input type="number" min="0" data-s="max_redo" value="${s.max_redo}">`, "How often the lead may send a deliverable back") +
+    F("Default resources", `<textarea data-slist="resources" rows="2" class="mono" placeholder="One path per line, e.g. ~/Documents/specs">${esc((s.resources || []).join("\n"))}</textarea>`, "Attached to every task of this team") +
+    F("Lead reads the task first", yn("data-s","lead_intake",s.lead_intake), "Lead asks you or assigns work before anyone starts") +
+    F("…also for quick fixes", yn("data-s","intake_quickfix",s.intake_quickfix)) +
+    F("Research before planning", `<select data-s="research_mode">${[["lead","When the lead asks for it"],["always","Always, before the devs plan"],["never","Never"]].map(([v,l])=>`<option value="${v}" ${s.research_mode===v?"selected":""}>${l}</option>`).join("")}</select>`, "Only used when the team has a researcher") +
+    F("Max research rounds per task", `<input type="number" min="0" data-s="max_research_rounds" value="${s.max_research_rounds}">`) +
+    F("Max plan revisions", `<input type="number" min="0" data-s="max_plan_rounds" value="${s.max_plan_rounds}">`) +
+    F("Max review rounds", `<input type="number" min="1" data-s="max_review_rounds" value="${s.max_review_rounds}">`, "Then the lead arbitrates; you are asked only if it can't decide") +
+    F("Lead arbitrations per round", `<input type="number" min="0" data-s="max_arbitrations" value="${s.max_arbitrations}">`, "Also triggered when the same BLOCKER/MAJOR comes back twice") +
+    F("Test command", `<input data-s="test_command" class="mono" value="${esc(s.test_command)}" placeholder="for example: make test">`, "Run by the orchestrator after every dev commit; reviewers and the lead see the result") +
+    F("Auto-fix attempts when tests fail", `<input type="number" min="0" data-s="test_fix_attempts" value="${s.test_fix_attempts}">`) +
+    F("Max time per step (minutes)", `<input type="number" min="1" data-s="step_timeout_min" value="${s.step_timeout_min}">`) +
+    F("Report language", `<input data-s="report_language" value="${esc(s.report_language)}">`) +
+    F("Reviewers start a fresh session each round", yn("data-s","reviewer_fresh_session",s.reviewer_fresh_session)) +
+    F("Lead writes a final summary", yn("data-s","lead_final_review",s.lead_final_review)) +
+    F("Open MR", yn("data-mr","enabled",s.mr.enabled)) +
+    F("MR tool", `<select data-mr="tool">${["glab","gh","none"].map(v=>`<option ${s.mr.tool===v?"selected":""}>${v}</option>`).join("")}</select>`) +
+    F("Draft MR", yn("data-mr","draft",s.mr.draft)) +
+    F("Comment on the MR after each push", yn("data-mr","post_notes",s.mr.post_notes), "Off: pushes update the MR silently") +
+    F("Git remote", `<input data-mr="remote" value="${esc(s.mr.remote)}">`);
+  const conv = el => el.dataset.bool !== undefined ? el.value === "true" : (el.type === "number" ? +el.value : el.value);
+  $$("[data-s]", $("#settings")).forEach(el => el.onchange = () => s[el.dataset.s] = conv(el));
+  $$("[data-mr]", $("#settings")).forEach(el => el.onchange = () => s.mr[el.dataset.mr] = conv(el));
+  $$("[data-slist]", $("#settings")).forEach(el => el.onchange = () => s[el.dataset.slist] = el.value.split("\n").map(x => x.trim()).filter(Boolean));
+}
+async function editRules(name){
+  name = name || prompt("New rules file name (for example review-sql.md):"); if (!name) return;
+  let content = ""; try { content = (await api(`/api/rules/${encodeURIComponent(name)}`)).content; } catch {}
+  const wrap = document.createElement("div"); wrap.className = "modal";
+  wrap.innerHTML = `<div class="panel"><div class="row"><h3 class="grow">rules/${esc(name)}</h3><button class="ghost" id="rc">Close</button><button class="primary" id="rs">Save rules</button></div>
+    <p class="muted">This text is added to the prompt of every member that uses this rules file.</p><textarea id="rt">${esc(content)}</textarea></div>`;
+  document.body.appendChild(wrap);
+  $("#rc", wrap).onclick = () => wrap.remove();
+  $("#rs", wrap).onclick = async () => { await api(`/api/rules/${encodeURIComponent(name)}`, {method:"PUT", body:{content: $("#rt", wrap).value}}); wrap.remove(); await meta(); if (TEAM) renderOrg(); };
+}
+
+/* =================================================================== runs list */
+const ST_LABEL = {access:"Access check", intake:"Lead intake", work:"Team works", produce:"Make deliverable", research:"Research", plan:"Plan", gate:"Lead review", code:"Code", tests:"Tests",
+  review:"Review & fix", mr:"Merge request", final:"Summary"};
+function iterStaffing(){
+  if (!RUN) return null;
+  if (isLiveIter()) return RUN.staffing;
+  const h = (RUN.history || []).find(x => x.iteration === VIEW_ITER); return h ? h.staffing : null;
+}
+function staffedMembers(){
+  const st = iterStaffing(), ids = st && st.staff ? Object.keys(st.staff) : (isLiveIter() && RUN.staff) || null;
+  return RUN.team.members.filter(m => m.role === "lead" || !ids || ids.includes(m.id) || iterSteps().some(s => s.member === m.id));
+}
+function stationsFor(type, members, opts = {}){
+  const has = r => (members || []).some(m => m.role === r);
+  const s = opts.settings || {}, intake = s.lead_intake !== false && (type !== "quickfix" || s.intake_quickfix) ? ["intake"] : [];
+  let ks;
+  if (type === "auto") ks = ["access", "intake", "work", "final"];
+  else if (type === "report") ks = ["access", "intake", ...(has("researcher") ? ["research"] : []), "produce", "final"];
+  else if (type === "research") ks = ["access", ...intake, "research", "final"];
+  else if (type === "review" && opts.fix) ks = ["access", ...intake, "code", "review", "mr", "final"];
+  else if (type === "review") ks = ["access", ...intake, "review", "final"];
+  else if (type === "quickfix") ks = ["access", ...intake, "code", "mr", "final"];
+  else ks = ["access", ...intake, ...(has("researcher") ? ["research"] : []), "plan", "gate", "code", ...(has("tester") ? ["tests"] : []),
+             ...(!members || has("reviewer") ? ["review"] : []), "mr", "final"];
+  return ks.map(k => ({k, l: k === "review" && type === "review" ? "Review" : k === "final" && type === "research" ? "Answer" : ST_LABEL[k]}));
+}
+const STATIONS_OF = () => stationsFor(RUN.task_type || "build", staffedMembers(), {settings: RUN.team.settings || {}, fix: RUN.fix_mode && isLiveIter()});
+const STAGE_TO_STATION = {deliver:"final", access:"access", intake:"intake", staff:"intake", post_intake:"intake", produce:"produce", research:"research", plan:"plan", plan_revise:"plan", lead_gate:"gate", human_plan:"gate", implement:"code",
+  tests:"tests", review:"review", fix:"review", arbitrate:"review", mr:"mr", lead_final:"final", done:"done"};
+function stationOfStep(stage){
+  if (stage === "access") return "access";
+  if (stage === "intake") return "intake";
+  if (stage === "produce") return "produce";
+  if (stage.startsWith("research")) return "research";
+  if (stage === "plan" || stage === "plan_revise") return "plan";
+  if (stage === "lead_gate") return "gate";
+  if (stage === "tests") return "tests";
+  if (stage === "implement" || stage.startsWith("hookfix") || stage.startsWith("testfix")) return "code";
+  if (stage.startsWith("review") || stage.startsWith("fix") || stage.startsWith("arbitrate")) return "review";
+  if (stage === "lead_final") return "final";
+  return "code";
+}
+function miniTrack(r){
+  const STS = stationsFor(r.task_type || "build", null);
+  const cur = STAGE_TO_STATION[r.stage] || "plan", ci = Math.max(0, STS.findIndex(s => s.k === cur));
+  return `<div class="mini">${STS.map((s,i) => `<i class="${r.status==="done"||i<ci?"p":i===ci?(r.status==="waiting"?"w":r.status==="cancelled"||r.status==="failed"?"x":"c"):""}" title="${s.l}"></i>`).join("")}</div>`;
+}
+const STATUS_VI = {running:"running", waiting:"waiting", done:"done", cancelled:"stopped", failed:"failed"};
+const statusChip = st => `<span class="chip ${st==="done"?"ok":st==="running"?"run":st==="waiting"?"wait":"bad"}">${st==="running"?'<span class="spin"></span>':'<span class="d"></span>'}${STATUS_VI[st]||st}</span>`;
+
+let RUNS = [], LTAB = "progress", LSEL = new Set();
+const TAB_OF = r => r.archived ? "archived" : ["running","waiting"].includes(r.status) ? "progress" : r.status === "done" ? "done" : "stopped";
+const LTABS = [["progress","In progress"],["done","Done"],["stopped","Stopped"],["archived","Archived"],["all","All"]];
+const MR_CHIP = {open:["ok","MR open"], draft:["","MR draft"], merged:["merged","MR merged"], closed:["bad","MR closed"], locked:["bad","MR locked"]};
+function renderRunList(){
+  const q = ($("#lsearch") ? $("#lsearch").value : "").trim().toLowerCase();
+  const count = k => RUNS.filter(r => k === "all" ? !r.archived : TAB_OF(r) === k).length;
+  if (!RUNS.some(r => TAB_OF(r) === LTAB) && LTAB === "progress" && !$("#ltabs").dataset.touched) LTAB = count("done") ? "done" : "all";
+  $("#ltabs").innerHTML = LTABS.map(([k, l]) => `<button role="tab" aria-selected="${k === LTAB}" class="${k === LTAB ? "on" : ""}" data-lt="${k}">${l} <span class="faint">${count(k)}</span></button>`).join("");
+  $$("[data-lt]").forEach(b => b.onclick = () => { LTAB = b.dataset.lt; $("#ltabs").dataset.touched = 1; LSEL.clear(); renderRunList(); });
+  const list = RUNS.filter(r => (LTAB === "all" ? !r.archived : TAB_OF(r) === LTAB)
+    && (!q || [r.title, r.branch, r.mr_url, r.team_name, r.id].join(" ").toLowerCase().includes(q)));
+  const mrChip = r => { if (!r.mr_url) return ""; const [c, l] = MR_CHIP[r.mr_state] || ["", "Open MR"];
+    return `<a class="chip mrchip ${c}" href="${esc(r.mr_url)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">${esc(l)}</a>`; };
+  const stale = r => !r.archived && ["merged","closed"].includes(r.mr_state);
+  $("#rlist").innerHTML = list.map(r => `<div class="runrow ${LSEL.has(r.id) ? "sel" : ""}" data-id="${esc(r.id)}" tabindex="0">
+      <input type="checkbox" class="rsel" data-sel="${esc(r.id)}" ${LSEL.has(r.id) ? "checked" : ""} aria-label="Select ${esc(r.title)}" onclick="event.stopPropagation()">
+      <div style="min-width:0"><div class="ttl">${r.task_type && r.task_type !== "build" ? `<span class="chip" style="margin-right:6px">${esc(TYPE_LABEL[r.task_type] || r.task_type)}</span>` : ""}${esc(r.title)}</div>
+        <div class="muted" style="font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(r.repo.split("/").pop())} <span class="faint">${esc(r.branch)}</span>${(r.iteration||1)>1?` · ${r.iteration} rounds`:""}</div>
+        ${stale(r) ? `<div class="faint" style="font-size:12px;margin-top:2px">The MR is ${esc(r.mr_state)}. <button class="linkbtn" data-arch="${esc(r.id)}">Archive this task</button></div>` : ""}</div>
+      ${miniTrack(r)}
+      <div class="muted" style="font-size:12.5px">${esc(r.team_name)}<br><span class="faint">${esc((r.created_at||"").replace("T"," "))}</span></div>
+      <div class="rstat">${statusChip(r.status)}${mrChip(r)}</div>
+      <div class="rmenu"><button class="ghost icon" data-menu="${esc(r.id)}" aria-label="More actions" onclick="event.stopPropagation()">⋯</button></div>
+    </div>`).join("") || `<div class="panel muted">${RUNS.length ? "No tasks here." : "No tasks yet. Fill in the form above to start one."}</div>`;
+  $$(".runrow").forEach(el => { el.onclick = () => location.hash = `#/tasks/${el.dataset.id}`; el.onkeydown = e => e.key === "Enter" && e.target === el && el.click(); });
+  $$("[data-sel]").forEach(c => c.onchange = () => { c.checked ? LSEL.add(c.dataset.sel) : LSEL.delete(c.dataset.sel); renderBulk(); c.closest(".runrow").classList.toggle("sel", c.checked); });
+  $$("[data-arch]").forEach(b => b.onclick = e => { e.stopPropagation(); archiveRuns([b.dataset.arch], true); });
+  $$("[data-menu]").forEach(b => b.onclick = e => { e.stopPropagation(); openRunMenu(b, RUNS.find(r => r.id === b.dataset.menu)); });
+  renderBulk();
+}
+function renderBulk(){
+  const bar = $("#lbulk"); if (!bar) return;
+  for (const id of [...LSEL]) if (!RUNS.some(r => r.id === id)) LSEL.delete(id);
+  bar.hidden = !LSEL.size;
+  const anyArch = [...LSEL].some(id => (RUNS.find(r => r.id === id) || {}).archived);
+  bar.innerHTML = `<span><b>${LSEL.size}</b> selected</span>
+    <button data-bulk="${anyArch ? "unarchive" : "archive"}">${anyArch ? "Unarchive" : "Archive"}</button>
+    <button class="danger" data-bulk="delete">Delete…</button><span class="grow"></span><button class="ghost" data-bulk="clear">Clear</button>`;
+  $$("[data-bulk]", bar).forEach(b => b.onclick = () => { const ids = [...LSEL], a = b.dataset.bulk;
+    if (a === "clear") { LSEL.clear(); renderRunList(); }
+    else if (a === "delete") confirmDelete(ids);
+    else archiveRuns(ids, a === "archive"); });
+}
+async function archiveRuns(ids, on){
+  for (const id of ids) { await api(`/api/runs/${id}/archive`, {method:"POST", body:{archived:on}}); const r = RUNS.find(x => x.id === id); if (r) r.archived = on; }
+  LSEL.clear(); renderRunList();
+}
+function openRunMenu(btn, r){
+  closeMenus();
+  const m = document.createElement("div"); m.className = "popmenu"; m.setAttribute("role", "menu");
+  m.innerHTML = `<button role="menuitem" data-a="open">Open</button>
+    ${r.mr_url ? `<button role="menuitem" data-a="mr">Open merge request</button>` : ""}
+    <button role="menuitem" data-a="arch">${r.archived ? "Unarchive" : "Archive"}</button>
+    <button role="menuitem" class="danger" data-a="del" ${r.status === "running" ? "disabled title='Stop the task first'" : ""}>Delete…</button>`;
+  document.body.appendChild(m);
+  const b = btn.getBoundingClientRect(); m.style.top = `${b.bottom + window.scrollY + 4}px`; m.style.left = `${b.right + window.scrollX - m.offsetWidth}px`;
+  m.onclick = e => { const a = (e.target.closest("button") || {}).dataset?.a; if (!a) return; closeMenus();
+    if (a === "open") location.hash = `#/tasks/${r.id}`;
+    if (a === "mr") window.open(r.mr_url, "_blank");
+    if (a === "arch") archiveRuns([r.id], !r.archived);
+    if (a === "del") confirmDelete([r.id]); };
+  $("button", m).focus();
+  setTimeout(() => document.addEventListener("click", closeMenus, {once:true}), 0);
+}
+function closeMenus(){ $$(".popmenu").forEach(x => x.remove()); }
+async function confirmDelete(ids){
+  const busy = ids.filter(id => (RUNS.find(r => r.id === id) || {}).status === "running");
+  if (busy.length) return alert("Stop these tasks first: " + busy.join(", "));
+  const plans = await Promise.all(ids.map(id => api(`/api/runs/${id}/delete_plan`).then(p => [id, p])));
+  const dlg = document.createElement("dialog"); dlg.className = "dlg";
+  dlg.innerHTML = `<h3>Delete ${ids.length} task${ids.length > 1 ? "s" : ""}?</h3>
+    <p class="muted">This removes the task's history, logs and deliverables for good. Branches on GitLab and merge requests are not touched.</p>
+    ${plans.map(([id, p]) => { const r = RUNS.find(x => x.id === id) || {};
+      return `<div class="dlgitem"><b>${esc(r.title || id)}</b><ul>
+        <li>Task folder <span class="mono">${esc(p.run_dir.split("/").slice(-2).join("/"))}</span></li>
+        ${p.worktree ? `<li>Worktree (uncommitted changes in it are lost)</li>` : ""}
+        ${p.kept_worktree ? `<li class="keep">Kept: your worktree <span class="mono">${esc(p.kept_worktree)}</span></li>` : ""}
+        ${p.delete_branches.map(b => `<li>Local branch <span class="mono">${esc(b)}</span> <span class="faint">(its commits are on the remote)</span></li>`).join("")}
+        ${p.keep_branches.map(b => `<li class="keep">Kept: local branch <span class="mono">${esc(b)}</span>, it has commits that exist nowhere else</li>`).join("")}
+      </ul></div>`; }).join("")}
+    <div class="row" style="margin-top:14px;justify-content:flex-end"><button data-d="no" autofocus>Cancel</button><button class="dangerfill" data-d="yes">Delete</button></div>`;
+  document.body.appendChild(dlg); dlg.showModal();
+  dlg.onclick = async e => { const d = (e.target.closest("button") || {}).dataset?.d; if (!d) return;
+    if (d === "yes") { e.target.disabled = true;
+      for (const id of ids) { try { await api(`/api/runs/${id}`, {method:"DELETE"}); RUNS = RUNS.filter(r => r.id !== id); } catch (err) { alert(`${id}: ${err.message}`); } }
+      LSEL.clear(); renderRunList(); }
+    dlg.close(); dlg.remove(); };
+}
+async function runsView(){
+  const [runs, teams] = await Promise.all([api("/api/runs"), api("/api/teams"), loadTools()]);
+  $("#app").innerHTML = `
+    <h1 style="font-size:22px;margin-bottom:16px">Tasks</h1>
+    <div id="teamwarn"></div>
+    <div class="panel">
+      <div class="row" style="align-items:flex-end">
+        <label class="f">Type<select id="rtype">${Object.entries(TYPE_LABEL).map(([k,l]) => `<option value="${k}">${k === "auto" ? "Auto: the lead decides" : l}</option>`).join("")}</select></label>
+        <label class="f">Team<select id="rteam">${teams.map(t=>`<option value="${esc(t.name)}">${esc(t.name)} (${t.size} members)</option>`).join("")}</select></label>
+        <label class="f grow">Local repo<input id="rrepo" list="repos" placeholder="~/code/my-repo"></label>
+        <datalist id="repos">${META.repos.map(r=>`<option value="${esc(r)}">`).join("")}</datalist>
+        <label class="f" id="rbaselab"><span id="rbasetxt">Base branch</span><input id="rbase" placeholder="current branch" style="width:150px"></label>
+        <label class="f" title="The venv used by pre-commit hooks and agents">Repo Python env<input id="rvenv" placeholder="auto" style="width:150px"></label>
+      </div>
+      <p class="faint" id="rtypehint" style="margin:10px 0 0;font-size:12.5px"></p>
+      <label class="row" style="gap:6px;font-size:13px;margin-top:8px"><input type="checkbox" id="rstaffrev"> Review lead's staffing before the team starts</label>
+      ${outputPicker("routs")}
+      ${resourcePicker("rres")}
+      <label class="f" style="margin-top:14px;display:none" id="rtargetlab">Merge request or branch to review<input id="rtarget" placeholder="https://gitlab.com/…/merge_requests/123, !123 or a branch name"></label>
+      <label class="f" style="margin-top:14px"><span id="rtitletxt">Title (also the MR title)</span><input id="rtitle" placeholder="feat: …"></label>
+      <label class="f" style="margin-top:14px">Request<textarea id="rtask" placeholder="Context, what to do, and what counts as done…"></textarea></label>
+      <details style="margin-top:12px" id="rtoolsbox"><summary>Tools for this task: <span id="rtoolssum" class="muted">none</span> <span class="faint">(the lead can also ask for more)</span></summary><div id="rtools" style="margin-top:10px"></div></details>
+      <div class="row" style="margin-top:14px"><button class="primary" id="rgo">Start task</button><span id="rmsg"></span></div>
+    </div>
+    <div class="listhead">
+      <div class="seg" role="tablist" id="ltabs"></div>
+      <input id="lsearch" type="search" placeholder="Search title, branch, MR…" aria-label="Search tasks">
+    </div>
+    <div class="bulkbar" id="lbulk" hidden></div>
+    <div class="runlist" id="rlist"></div>`;
+  RUNS = runs; renderRunList();
+  $("#lsearch").oninput = renderRunList;
+  api("/api/runs/mr_states", {method:"POST", body:{}}).then(st => { RUNS.forEach(r => { if (st[r.id]) r.mr_state = st[r.id]; }); renderRunList(); }).catch(() => {});
+  if (META.repos[0]) $("#rrepo").value = META.repos[0];
+  const syncToolSum = () => { $("#rtoolssum").textContent = grantsSummary(readGrants($("#rtools"))); };
+  const setTeamTools = list => loadTools().then(() => { toolsPicker($("#rtools"), list); syncToolSum(); });
+  $("#rtools").addEventListener("click", () => setTimeout(syncToolSum)); $("#rtools").addEventListener("change", syncToolSum);
+  setTeamTools([]);
+  const warnTeam = async () => { if (!ACC) await loadAccounts();
+    let miss = [], lack = []; try { const t = await api(`/api/teams/${$("#rteam").value}`);
+      if (WARNED_TEAM !== $("#rteam").value){ WARNED_TEAM = $("#rteam").value; $("#rstaffrev").checked = !!(t.settings||{}).review_staffing; setTeamTools((t.settings||{}).tools || []); }
+      miss = [...new Set(t.members.map(m => m.provider))].filter(p => ACC[p] && !ACC[p].logged_in);
+      lack = TYPE_NEEDS[$("#rtype").value].filter(r => !t.members.some(m => m.role === r)); } catch {}
+    const tl = `<a href="#/team/${esc($("#rteam").value)}">Edit the team</a>`;
+    $("#teamwarn").innerHTML = (lack.length ? `<div class="banner">A ${esc({build:"build", quickfix:"quick fix", research:"research", review:"review"}[$("#rtype").value])} task needs a <b>${lack.map(r => ROLE_VI[r].toLowerCase()).join(", ")}</b>, and team <b>${esc($("#rteam").value)}</b> has none. ${tl} or pick another team.</div>` : "")
+      + (miss.length ? `<div class="banner">Team <b>${esc($("#rteam").value)}</b> uses providers that aren't signed in: <b>${miss.map(esc).join(", ")}</b>. ${tl} or <a href="#/connections">sign in</a>.</div>` : ""); };
+  const HINT = {auto:"Tell the lead what you need. The lead decides the kind of work (code, review, research, report…), who works on it and how many, then reports back.",
+    report:"Files you open: analysis report, HTML dashboard, CSV, notebook. No code change.",
+    build:"Plan → lead approves → code → tests → review → MR. Researcher and tester join when the team has them.",
+    quickfix:"Small change: the dev codes right away, no planning and no review. The test command still runs.",
+    research:"Researchers investigate and the lead writes one answer. No code, no branch, no MR.",
+    review:"Reviewers check an existing MR or branch (each with its focus); the lead merges their findings. Nothing is changed or posted."};
+  let WARNED_TEAM = null;
+  const syncType = () => { const t = $("#rtype").value;
+    $("#rtypehint").textContent = HINT[t]; $("#rtargetlab").style.display = t === "review" ? "" : "none";
+    $("#rbasetxt").textContent = t === "review" ? "Target branch" : "Base branch"; $("#rbase").placeholder = t === "review" ? "from the MR" : "current branch";
+    $("#rtitletxt").textContent = t === "build" || t === "quickfix" ? "Title (also the MR title)" : "Title";
+    $("#rtask").placeholder = t === "auto" ? "What you need, context, and what a good result looks like. Paste MR links, ticket ids, data sources…" : $("#rtask").placeholder;
+    $("#rtitle").placeholder = t === "auto" ? "Short title, e.g. Weekly sales report" : t === "research" ? "Which caching strategy fits the API" : t === "review" ? "Review MR !123" : "feat: …";
+    if (t !== "auto") $("#rtask").placeholder = t === "research" ? "The question, what you already know, and what a useful answer looks like…" : t === "review" ? "What the reviewers should pay attention to (optional)…" : "Context, what to do, and what counts as done…";
+    warnTeam(); };
+  $("#rtype").onchange = syncType; bindResources($("#rres"));
+  $("#rteam").onchange = warnTeam; syncType();
+  $("#rgo").onclick = async () => {
+    const busy = {review:"Fetching the MR and checking it out (read-only)…", research:"Preparing a read-only copy of the repo…"}[$("#rtype").value] || "Creating a branch and worktree…";
+    $("#rmsg").innerHTML = `<span class="muted"><span class="spin"></span> ${busy}</span>`;
+    try { const r = await api("/api/runs", {method:"POST", body:{team:$("#rteam").value, repo:$("#rrepo").value, base_branch:$("#rbase").value,
+        title:$("#rtitle").value, task:$("#rtask").value, tools: readGrants($("#rtools")), repo_venv:$("#rvenv").value,
+        task_type:$("#rtype").value, review_target:$("#rtarget").value, review_staffing:$("#rstaffrev").checked, ...readOutputs($("#routs")), resources: readResources($("#rres"))}});
+      location.hash = `#/tasks/${r.id}`;
+    } catch(e){ $("#rmsg").innerHTML = `<span class="err">${esc(e.message)}</span>`; loadAccounts(true); }
+  };
+}
+
+/* =================================================================== run page */
+let RUN = null, EV = {}, GLOBAL = [], VIEW_ITER = null, DRAWER = null, LASTLIVE = {};
+const REDUCED = matchMedia("(prefers-reduced-motion: reduce)").matches;
+async function runView(id){
+  RUN = null; EV = {}; GLOBAL = []; VIEW_ITER = null; LASTLIVE = {}; HEADKEY = null; WAITKEY = null; GRAPHKEY = null;
+  $("#app").innerHTML = `<div id="rhead"></div><div id="rstepper"></div><div id="rwait"></div><div id="riters"></div>
+    <section class="canvas" aria-label="Orchestration map"><div id="rgraph"></div></section>
+    <section class="canvas"><div class="row" style="margin-bottom:12px"><h3 class="grow" style="font-size:14px">Timeline</h3><span class="muted" style="font-size:12.5px" id="ganttinfo"></span></div><div id="rgantt"></div></section>
+    <div id="rnext"></div>
+    <div class="lower"><div id="rsum"></div>
+      <div class="stack"><div id="rside"></div>
+      <details class="panel" style="margin:0"><summary>System log</summary><div class="feed" id="rfeed" style="margin-top:10px"></div></details></div></div>`;
+  await refreshRun(id);
+  ES = new EventSource(`/api/runs/${id}/events?after=0`);
+  ES.addEventListener("ev", e => onEvent(JSON.parse(e.data)));
+  ES.addEventListener("state", () => refreshRun(id));
+  TICK = setInterval(() => { if (RUN && RUN.status === "running"){ renderHead(true); renderGantt(); const t = $("#otimer"); if (t) t.textContent = t.dataset.start ? dur(t.dataset.start) : ""; } }, 1000);
+}
+let REFRESHING = false, AGAIN = false;
+async function refreshRun(id){
+  if (REFRESHING){ AGAIN = true; return; } REFRESHING = true;
+  try {
+    RUN = await api(`/api/runs/${id}`);
+    if (VIEW_ITER === null || VIEW_ITER > (RUN.iteration||1)) VIEW_ITER = RUN.iteration || 1;
+    renderHead(); renderStepper(); renderWait(); renderIters(); renderGraph(); renderGantt(); renderSide();
+    if (DRAWER) renderDrawer();
+  } finally { REFRESHING = false; if (AGAIN){ AGAIN = false; refreshRun(id); } }
+}
+const costOf = steps => steps.reduce((a,s) => a + (s.cost_usd||0), 0);
+const iterSteps = () => RUN.steps.filter(s => (s.iter||1) === VIEW_ITER);
+const isLiveIter = () => VIEW_ITER === (RUN.iteration||1);
+
+let HEADKEY = null;
+function renderHead(tickOnly=false){
+  const s = RUN;
+  const mins = ["running","waiting"].includes(s.status) ? minutesSince(s.created_at) : Math.max(0, Math.round((new Date(s.updated_at) - new Date(s.created_at))/60000));
+  const cost = costOf(s.steps);
+  const statsHtml = `<div class="stat"><div class="v">${fmtMin(mins)}</div><div class="l">elapsed</div></div>
+      <div class="stat"><div class="v">${s.steps.length}</div><div class="l">agent turns</div></div>
+      ${cost?`<div class="stat" title="API-list-price equivalent reported by Claude Code. Not a charge: when signed in with a subscription, usage counts toward your plan limits."><div class="v">$${cost.toFixed(2)}</div><div class="l">Claude usage (API-equivalent)</div></div>`:""}`;
+  if (tickOnly && $("#rstats")){ $("#rstats").innerHTML = statsHtml; return; }
+  const key = JSON.stringify([s.status, s.iteration, s.mr_url, s.worktree_removed, s.tools, s.access, s.steps.length]);
+  if (key === HEADKEY && $("#rhead").innerHTML){ $("#rstats").innerHTML = statsHtml; return; }
+  HEADKEY = key;
+  const tools = s.tools || [], acc = (s.access||{}).results || {};
+  $("#rhead").innerHTML = `<div class="runhead">
+    <div><div class="row" style="gap:10px">${statusChip(s.status)}<span class="chip" title="${s.auto ? "Chosen by the lead" : "Chosen by you"}">${esc(s.fix_mode ? PB_LABEL.fix : TYPE_LABEL[s.task_type||"build"])}${s.auto && s.task_type !== "auto" ? " · by lead" : ""}</span><span class="faint" style="font-size:12.5px">team ${esc(s.team_name)} · ${esc(s.repo.split("/").pop())} · ${esc(s.task_type==="review" && !s.fix_mode ? "reviewing " + s.branch : ["research","report","auto"].includes(s.task_type) ? "no code changes" : s.branch)}</span></div>
+      <h1 style="margin-top:10px">${esc(s.title)}</h1>
+      ${tools.length?`<div class="row" style="margin-top:10px;gap:6px">${tools.map(g => { const r = acc[g.id]; const lv = s.access && s.access.lead ? s.access.lead.verdicts[g.id] : null;
+          const ok = r && r.ok && (lv ? lv === "OK" : true);
+          return `<span class="chip ${!r?"":ok?"ok":"bad"}" title="${esc(r?r.detail:"not checked")}"><span class="d"></span>${esc(g.id)}${r&&r.minutes_left!=null?` · ${fmtMin(r.minutes_left)}`:""}</span>`; }).join("")}</div>`:""}</div>
+    <div><div class="stats" id="rstats">${statsHtml}</div>
+      <div class="row" style="justify-content:flex-end;margin-top:12px">
+        ${s.mr_url?`<a class="btnlink" href="${esc(s.mr_url)}" target="_blank">Open merge request</a>`:""}
+        ${["running","waiting"].includes(s.status)?'<button class="ghost danger" id="rcancel">Stop task</button>':""}
+        ${!["running","waiting"].includes(s.status)&&!s.worktree_removed?'<button class="ghost" id="rclean" title="Delete the worktree folder, keep the branch">Clean up worktree</button>':""}</div></div></div>`;
+  const c = $("#rcancel"); if (c) c.onclick = async () => { if (confirm("Stop this task? The plan, commits and sessions are kept so you can resume later.")) await api(`/api/runs/${RUN.id}/cancel`, {method:"POST"}); };
+  const cl = $("#rclean"); if (cl) cl.onclick = async () => { try { await api(`/api/runs/${RUN.id}/cleanup`, {method:"POST"}); refreshRun(RUN.id); } catch(e){ alert(e.message); } };
+}
+
+/* ---------- progress stepper */
+function stationState(){
+  const live = isLiveIter();
+  const cur = live ? (STAGE_TO_STATION[RUN.stage] || "plan") : "done";
+  const STS = STATIONS_OF();
+  const ci = cur === "done" || (live && RUN.status === "done") ? STS.length : Math.max(0, STS.findIndex(x => x.k === cur));
+  return {ci, waiting: live && RUN.status === "waiting", stopped: live && ["cancelled","failed"].includes(RUN.status)};
+}
+function renderStepper(){
+  const {ci, waiting, stopped} = stationState();
+  const steps = iterSteps(), has = k => steps.some(s => stationOfStep(s.stage) === k);
+  const noTools = !(RUN.tools||[]).length && !has("access"), skipPlan = (RUN.team.settings||{}).plan_gate === "skip" || RUN.plan_gate_override === "skip";
+  const STS = STATIONS_OF();
+  $("#rstepper").innerHTML = `<ol class="stepper">${STS.map((st,i) => {
+    const skip = (st.k === "access" && noTools && i < ci) || ((st.k === "plan" || st.k === "gate") && skipPlan && !has(st.k) && i < ci);
+    const cls = skip ? "skip" : i < ci ? "past" : i === ci ? (stopped ? "stop" : waiting ? "wait" : "cur") : "";
+    return `<li class="${cls}"><span class="dot">${cls==="past"?'<svg width="12" height="12" viewBox="-6 -6 12 12" aria-hidden="true">'+ICON.check+'</svg>':cls==="skip"?"–":i+1}</span><span class="lb">${st.l}${cls==="skip"?' <span class="skipped">skipped</span>':""}</span>${i<STS.length-1?'<span class="bar"><i></i></span>':""}</li>`;
+  }).join("")}</ol>`;
+}
+
+function renderIters(){
+  const n = RUN.iteration || 1, el = $("#riters");
+  if (n < 2){ el.innerHTML = ""; return; }
+  const ups = Object.fromEntries((RUN.followups||[]).map(f => [f.iteration, f]));
+  el.innerHTML = `<div class="iters">${Array.from({length:n}, (_,i) => i+1).map(i => `<button data-it="${i}" class="${i===VIEW_ITER?"on":""}" title="${esc(i===1?RUN.task:(ups[i]||{}).text||"")}">Round ${i}${i===1?" · original request":""}</button>`).join("")}</div>`;
+  $$("[data-it]", el).forEach(b => b.onclick = () => { VIEW_ITER = +b.dataset.it; GRAPHKEY = null; renderIters(); renderStepper(); renderGraph(); renderGantt(); renderSide(); });
+}
+
+function describeStep(s){
+  const st = s.stage, n = (st.match(/\d+$/)||[""])[0];
+  if (st === "access") return "Check tool access";
+  if (st === "intake") return "Read the request, staff the team";
+  if (st === "produce") return "Make the deliverable";
+  if (st === "plan") return "Write plan";
+  if (st.startsWith("research")) return "Research";
+  if (st === "tests") return "Write tests";
+  if (st === "plan_revise") return "Revise plan";
+  if (st === "lead_gate") return "Review plan";
+  if (st === "implement") return "Write code";
+  if (st.startsWith("hookfix")) return `Fix pre-commit, attempt ${n}`;
+  if (st.startsWith("testfix")) return `Fix failing tests, attempt ${n}`;
+  if (st.startsWith("arbitrate")) return `Lead arbitrates review round ${n}`;
+  if (st.startsWith("review")) return `Review round ${n}`;
+  if (st.startsWith("fix")) return `Fix after review round ${n}`;
+  if (st === "lead_final") return RUN && RUN.task_type === "research" ? "Write the answer" : RUN && RUN.task_type === "review" && !(RUN.fix_mode && s.iter === RUN.iteration) ? "Merge the reviews" : "Summary";
+  return st;
+}
+
+/* ---------- orchestrator graph (the centrepiece) */
+let GRAPHKEY = null;
+const trunc = (t, n) => { t = String(t||""); return t.length > n ? t.slice(0, n-1) + "…" : t; };
+function prettyAct(t){
+  t = String(t||"");
+  const m = t.match(/^([\w.-]+):\s*(\{.*)$/s);
+  if (m){ try { const o = JSON.parse(m[2]);
+    const v = o.command || o.cmd || o.file_path || o.path || o.pattern || o.query || o.url || Object.values(o)[0];
+    return `${m[1] === "Bash" ? "$" : m[1]} ${typeof v === "string" ? v : JSON.stringify(v)}`; } catch {} }
+  if (t.startsWith("$ ")) return t;
+  return t;
+}
+function nodeState(m){
+  const steps = iterSteps().filter(s => s.member === m.id);
+  const run = steps.find(s => s.status === "running");
+  const last = steps[steps.length-1];
+  let verdict = null;
+  if (m.role === "reviewer"){
+    const rv = (RUN.reviews||[]).filter(r => (r.iter||1) === VIEW_ITER && r.member === m.id).pop();
+    if (rv) verdict = rv.verdict;
+  }
+  if (run) return {state:"running", step:run, count:steps.length, verdict, act: LASTLIVE[run.id] || describeStep(run)};
+  if (!last) return {state:"idle", count:0, verdict, act:"Not started"};
+  return {state: last.status === "error" ? "error" : "done", step:last, count:steps.length, verdict,
+          act: last.status === "error" ? "Failed: " + describeStep(last).toLowerCase() : describeStep(last)};
+}
+function spread(n, cx, gap){ return Array.from({length:n}, (_,i) => cx + (i - (n-1)/2) * gap); }
+function modelLabel(m){
+  // the model id already names the provider family (claude-…, gpt-…, gemini-…); "default" needs the provider
+  const model = m.model ? m.model : `${m.provider} · account default`;
+  return model + (m.effort ? ` · ${m.effort}` : "");
+}
+function fitText(el){
+  const max = +el.dataset.w; if (!max || !el.getComputedTextLength) return;
+  const full = el.dataset.full ?? el.textContent; el.dataset.full = full; el.textContent = full;
+  if (el.getComputedTextLength() <= max) return;
+  let lo = 0, hi = full.length;
+  while (lo < hi) { const mid = (lo + hi + 1) >> 1; el.textContent = full.slice(0, mid).trimEnd() + "…"; if (el.getComputedTextLength() <= max) lo = mid; else hi = mid - 1; }
+  el.textContent = full.slice(0, lo).trimEnd() + "…";
+}
+function fitAll(root){ const go = () => $$("text.fit", root).forEach(el => { delete el.dataset.full; fitText(el); }); go(); if (document.fonts) document.fonts.ready.then(go); }
+const ICON = {
+  check:'<path d="M-4 0.5l2.6 2.6L4.5-3" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>',
+  x:'<path d="M-3.2-3.2l6.4 6.4M3.2-3.2l-6.4 6.4" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>',
+  dot:'<circle r="3" fill="currentColor"/>',
+};
+function renderGraph(){
+  const POOL = staffedMembers();
+  const by = r => POOL.filter(m => m.role === r);
+  const lead = by("lead"), ress = by("researcher"), devs = by("dev"), tests = by("tester"), revs = by("reviewer");
+  const live = isLiveIter(), waiting = live && RUN.status === "waiting", stage = RUN.stage, type = RUN.task_type || "build";
+  const steps = iterSteps();
+  const leadId = (lead[0]||{}).id;
+  const chosen = (live && RUN.chosen_dev) || (steps.filter(s => s.role === "dev" && s.stage !== "plan").pop() || {}).member || (devs[0]||{}).id;
+  const revSrc = devs.length && (type !== "review" || RUN.fix_mode) ? chosen : leadId;   // who hands work to the reviewers
+  const escalated = steps.some(s => s.stage.startsWith("arbitrate")) || (live && stage === "arbitrate");
+
+  // ---- layout: tiers top-down; researchers sit beside the lead, testers beside the devs
+  const two = ress.length > 1, shift = two ? 250 : 0;
+  const W = 1200 + shift, CW = 252, CH = 98, cx = 660 + shift;
+  const ROW = {you:56, lead:196};
+  let y = 196;
+  const work = [...devs, ...tests];
+  if (work.length) ROW.dev = (y += 160);
+  if (revs.length) ROW.rev = (y += 160);
+  const H = y + CH/2 + (escalated ? 46 : 26);
+  const gap = n => Math.min(CW + 48, 760 / Math.max(1, n - 1));
+  const spreadX = n => Array.from({length:n}, (_,i) => cx + (i - (n-1)/2) * gap(n));
+  const nodes = [];
+  lead.forEach(m => nodes.push({m, x:cx, y:ROW.lead}));
+  ress.forEach((m,i) => nodes.push({m, x:cx - 300 - i*272, y:ROW.lead, ri:i}));
+  spreadX(work.length).forEach((x,i) => nodes.push({m:work[i], x, y:ROW.dev}));
+  spreadX(revs.length).forEach((x,i) => nodes.push({m:revs[i], x, y:ROW.rev}));
+  nodes.forEach(n => n.st = nodeState(n.m));
+  const P = {you:{x:cx, y:ROW.you, w:210, h:56}, repo:{x:Math.min(W - 140, cx + 345), y:ROW.lead, w:230, h:78}};
+  const pos = id => id === "you" ? P.you : id === "repo" ? P.repo : nodes.find(n => n.m.id === id);
+
+  // ---- edges
+  const edges = [];
+  const E = (a, b, color, kind) => edges.push({k:`${a}|${b}|${kind}`, a, b, color, kind, st:"idle", dir:1, label:""});
+  E("you", leadId, "var(--human)", "v");
+  if (!["research", "report", "auto"].includes(type)) E(leadId, "repo", "var(--ok)", "h");
+  ress.forEach(r => E(leadId, r.id, "var(--researcher)", "hl"));
+  devs.forEach(d => E(leadId, d.id, "var(--dev)", "v"));
+  tests.forEach(t => E(leadId, t.id, "var(--tester)", "v"));
+  revs.forEach(r => E(revSrc, r.id, "var(--reviewer)", "v"));
+  if (escalated && revSrc !== leadId) revs.forEach(r => E(leadId, r.id, "var(--lead)", "esc"));
+  const find = (a, b, kind) => edges.find(e => ((e.a === a && e.b === b) || (e.a === b && e.b === a)) && (!kind || e.kind === kind));
+  const handoffs = s => {
+    const st = s.stage, who = s.member;
+    if (st === "access") return [["you", leadId, "check tool access"]];
+    if (st === "intake") return [["you", leadId, "new request"]];
+    if (st === "produce") return [[leadId, who, "make the deliverable"]];
+    if (st.startsWith("research")) return [[leadId, who, "research"]];
+    if (st === "plan" || st === "plan_revise") return [[leadId, who, st === "plan" ? "write a plan" : "revise the plan"]];
+    if (st === "lead_gate") return Object.keys(RUN.plans||{}).filter(d => devs.some(x => x.id === d)).map(d => [d, leadId, "plan for review"]);
+    if (st === "tests") return [[leadId, who, "write tests"]];
+    if (st === "implement" || st.startsWith("hookfix") || st.startsWith("testfix"))
+      return [[leadId, who, st === "implement" ? "build it" : st.startsWith("testfix") ? "fix failing tests" : "fix pre-commit"]];
+    if (st.startsWith("arbitrate")) return revs.map(r => [r.id, leadId, "escalate", "esc"]);
+    if (st.startsWith("review")) return [[revSrc, who, type === "review" ? "review the MR" : `review round ${(st.match(/\d+$/)||[1])[0]}`]];
+    if (st.startsWith("fix")) return revs.map(r => [r.id, who, "requested changes"]);
+    if (st === "lead_final") return type === "report" ? work.map(r => [r.id, leadId, "deliverable"]) : type === "research" ? ress.map(r => [r.id, leadId, "notes"]) : type === "review" ? revs.map(r => [r.id, leadId, "findings"]) : [["repo", leadId, "read the MR"]];
+    return [];
+  };
+  const mark = (list, state) => list.forEach(([from, to, label, kind]) => { const e = find(from, to, kind); if (!e) return;
+    if (state === "active" || e.st !== "active"){ e.st = state; e.dir = e.a === from ? 1 : -1; if (state === "active") e.label = label; } });
+  steps.filter(s => s.status !== "running").forEach(s => mark(handoffs(s), s.status === "error" ? "err" : "done"));
+  if (live && RUN.status === "running"){
+    steps.filter(s => s.status === "running").forEach(s => mark(handoffs(s), "active"));
+    if (stage === "mr") mark([[leadId, "repo", "push and open MR"]], "active");
+  }
+  if (RUN.mr_url || type === "review") { const e = find(leadId, "repo"); if (e && e.st === "idle") e.st = "done"; }
+  if (waiting) mark([[leadId, "you", "needs your decision"]], "active");
+  else if (live && RUN.status === "done") mark([[leadId, "you", ""]], "done");
+
+  // ---- status line
+  const running = nodes.filter(n => n.st.state === "running");
+  let now, sub = "", cls = "run";
+  if (!live){ now = `Round ${VIEW_ITER} finished`; sub = "Viewing history"; cls = "done"; }
+  else if (RUN.status === "done"){ now = "Complete"; cls = "done";
+    sub = type === "research" ? "The answer is in the lead's report below" : type === "report" ? "The deliverables and the lead's check are below" : type === "review" && !RUN.fix_mode ? "The merged review is below"
+      : RUN.mr_url ? "Merge request is open" : "Result is on the branch"; }
+  else if (["cancelled","failed"].includes(RUN.status)){ now = "Stopped"; sub = `At ${describeStage(stage).toLowerCase()}`; cls = "stop"; }
+  else if (waiting){ now = "Waiting for you"; sub = KIND_TITLE[(RUN.waiting||{}).kind] || ""; cls = "wait"; }
+  else if (running.length){ now = describeStep(running[0].st.step); sub = running.map(n => n.m.id).join(", ") + " working"; }
+  else { now = describeStage(stage); sub = stage === "mr" ? "Pushing and opening the MR" : "Handing over"; }
+  const timer = cls === "run" && running[0] ? running[0].st.step.started : "";
+
+  const key = JSON.stringify([VIEW_ITER, RUN.status, stage, RUN.mr_url, chosen, escalated, edges.map(e => [e.k, e.st, e.dir, e.label]),
+                              nodes.map(n => [n.m.id, n.st.state, n.st.count, n.st.verdict]), now, sub]);
+  if (key === GRAPHKEY && $("#rgraph svg")) { nodes.forEach(n => { const el = $(`#nact-${CSS.escape(n.m.id)}`); if (el) { el.textContent = n.st.act; fitText(el); } }); return; }
+  GRAPHKEY = key;
+
+  // ---- geometry: orthogonal connectors with rounded corners
+  const top = n => ({x:n.x, y:n.y - (n.h || CH)/2}), bot = n => ({x:n.x, y:n.y + (n.h || CH)/2});
+  const elbow = (A, B, r = 12) => {
+    if (Math.abs(A.x - B.x) < 1) return `M ${A.x} ${A.y} V ${B.y}`;
+    const my = (A.y + B.y) / 2, sx = Math.sign(B.x - A.x), rr = Math.min(r, Math.abs(B.x - A.x) / 2, (B.y - A.y) / 2);
+    return `M ${A.x} ${A.y} V ${my - rr} Q ${A.x} ${my} ${A.x + sx*rr} ${my} H ${B.x - sx*rr} Q ${B.x} ${my} ${B.x} ${my + rr} V ${B.y}`;
+  };
+  const gutter = 196;
+  const path = e => {
+    const A = pos(e.a), B = pos(e.b); if (!A || !B) return "";
+    if (e.kind === "h") return `M ${A.x + CW/2} ${A.y} H ${B.x - B.w/2}`;
+    if (e.kind === "hl"){  // lead -> researcher on its left; the farther one goes over the nearer card
+      if (!B.ri) return `M ${A.x - CW/2} ${A.y} H ${B.x + CW/2}`;
+      const yt = A.y - CH/2 - 16, x0 = A.x - CW/2 + 28;
+      return `M ${x0} ${A.y - CH/2} V ${yt + 8} Q ${x0} ${yt} ${x0 - 8} ${yt} H ${B.x + 8} Q ${B.x} ${yt} ${B.x} ${yt + 8} V ${B.y - CH/2}`;
+    }
+    if (e.kind === "esc"){  // under the lead -> down the gutter -> under the reviewer -> up into it
+      const x0 = A.x - CW/2 + 24, y1 = A.y + CH/2 + 18, yb = B.y + CH/2 + 22, r = 12;
+      return `M ${x0} ${A.y + CH/2} V ${y1 - r} Q ${x0} ${y1} ${x0 - r} ${y1} H ${gutter + r} Q ${gutter} ${y1} ${gutter} ${y1 + r} V ${yb - r} Q ${gutter} ${yb} ${gutter + r} ${yb} H ${B.x - r} Q ${B.x} ${yb} ${B.x} ${yb - r} V ${B.y + CH/2}`;
+    }
+    return elbow(bot(A), top(B));
+  };
+  const labelAt = e => {
+    const A = pos(e.a), B = pos(e.b);
+    if (e.kind === "h") return {x:(A.x + CW/2 + B.x - B.w/2) / 2, y:A.y - 16};
+    if (e.kind === "esc") return {x:gutter, y:(A.y + B.y) / 2};
+    if (e.kind === "hl") return B.ri ? {x:(A.x - CW/2 + B.x) / 2, y:A.y - CH/2 - 16} : {x:(A.x - CW/2 + B.x + CW/2) / 2, y:A.y};
+    const a = bot(A), b = top(B);
+    return Math.abs(a.x - b.x) < 1 ? {x:a.x, y:(a.y + b.y) / 2} : {x:b.x, y:(a.y + b.y) / 2};
+  };
+  const edgeSvg = e => {
+    const d = path(e); if (!d) return "";
+    const c = e.st;
+    const motion = e.dir === 1 ? "" : `keyPoints="1;0" keyTimes="0;1" calcMode="linear"`;
+    const dot = c === "active" && !REDUCED ? `<circle r="4.5" fill="${e.color}"><animateMotion dur="1.6s" repeatCount="indefinite" ${motion} path="${d}"/></circle>` : "";
+    let lbl = "";
+    if (c === "active" && e.label){ const p = labelAt(e), w = e.label.length * 6.9 + 26;
+      lbl = `<g transform="translate(${p.x} ${p.y})"><rect x="${-w/2}" y="-13" width="${w}" height="26" rx="13" class="elabel" style="stroke:${e.color}"/><text class="elabel-t" text-anchor="middle" dy="4.5">${esc(e.label[0].toUpperCase() + e.label.slice(1))}</text></g>`; }
+    return `<g class="edge ${c} ${e.dir === -1 ? "rev" : ""} ${e.kind}" style="--ec:${e.color}"><path d="${d}"/>${dot}${lbl}</g>`;
+  };
+
+  // ---- cards
+  const statusIcon = st => st.state === "running" ? `<g class="sicon run"><circle r="5.5" class="spin1"/></g>`
+    : st.state === "error" ? `<g class="sicon bad">${ICON.x}</g>` : st.state === "done" ? `<g class="sicon ok">${ICON.check}</g>` : `<g class="sicon idle">${ICON.dot}</g>`;
+  const cardSvg = n => {
+    const m = n.m, st = n.st, c = `var(--${m.role})`, x0 = -CW/2, y0 = -CH/2;
+    const verdict = st.verdict && st.state !== "running"
+      ? `<g transform="translate(${CW/2 - 12} ${y0 + 20})"><g class="vpill ${st.verdict === "APPROVE" ? "ok" : "bad"}"><rect x="${st.verdict === "APPROVE" ? -88 : -84}" y="-11" width="${st.verdict === "APPROVE" ? 88 : 84}" height="22" rx="11"/>
+          <g transform="translate(${st.verdict === "APPROVE" ? -75 : -71} 0) scale(.85)">${st.verdict === "APPROVE" ? ICON.check : ICON.x}</g><text x="${st.verdict === "APPROVE" ? -64 : -60}" dy="4">${st.verdict === "APPROVE" ? "Approved" : "Changes"}</text></g></g>`
+      : st.count ? `<text x="${CW/2 - 14}" y="${y0 + 21}" text-anchor="end" class="turns">${st.count} ${st.count === 1 ? "step" : "steps"}</text>` : "";
+    return `<g class="card ${st.state}" data-member="${esc(m.id)}" transform="translate(${n.x} ${n.y})" tabindex="0" role="button" aria-label="${esc(m.id)}, ${esc(ROLE_VI[m.role])}: ${esc(st.act)}" style="--rc:${c}">
+      <title>${esc(m.id)} · ${esc(ROLE_VI[m.role])} · ${esc(m.provider)} ${esc(m.model || "default")}${m.focus ? "\nFocus: " + esc(m.focus) : ""}</title>
+      <rect x="${x0}" y="${y0}" width="${CW}" height="${CH}" rx="14" class="cbox"/>
+      ${st.state === "running" ? `<rect x="${x0 + 14}" y="${y0}" width="${CW - 28}" height="2.5" rx="1.25" class="cbar"/>` : ""}
+      <rect x="${x0 + 14}" y="${y0 + 14}" width="36" height="36" rx="10" class="cav"/>
+      <text x="${x0 + 32}" y="${y0 + 37}" text-anchor="middle" class="cini">${esc(initials(m.id))}</text>
+      <text x="${x0 + 62}" y="${y0 + 27}" class="nname fit" data-w="${CW - 76 - (verdict ? (st.verdict === "APPROVE" ? 96 : 92) : st.count ? 52 : 0)}">${esc(m.id)}</text>
+      <text x="${x0 + 62}" y="${y0 + 46}" class="nmodel fit" data-w="${CW - 76}">${esc(modelLabel(m))}</text>
+      <text x="${x0 + 14}" y="${y0 + 67}" class="${m.focus ? "nfocus" : "nrolel"} fit" data-w="${CW - 28}">${esc(m.focus ? m.focus : ROLE_VI[m.role] + " · no special focus")}</text>
+      ${verdict}
+      <line x1="${x0 + 14}" x2="${CW/2 - 14}" y1="${y0 + 76}" y2="${y0 + 76}" class="csep"/>
+      <g transform="translate(${x0 + 21} ${y0 + 87})">${statusIcon(st)}</g>
+      <text x="${x0 + 32}" y="${y0 + 91.5}" class="nact ${st.state} fit" data-w="${CW - 46}" id="nact-${esc(m.id)}">${esc(st.act)}</text></g>`;
+  };
+  const you = (() => { const p = P.you;
+    return `<g class="card human ${waiting ? "waitc" : ""}" id="ghuman" transform="translate(${p.x} ${p.y})" tabindex="0" role="button" aria-label="You: ${waiting ? "decision needed" : "you talk to the lead"}" style="--rc:var(--human)">
+      <rect x="${-p.w/2}" y="${-p.h/2}" width="${p.w}" height="${p.h}" rx="${p.h/2}" class="cbox"/>
+      <circle cx="${-p.w/2 + 28}" cy="0" r="17" class="cav"/><text x="${-p.w/2 + 28}" y="4.5" text-anchor="middle" class="cini" style="font-size:11px">You</text>
+      <text x="${-p.w/2 + 56}" y="-3" class="nname">You</text>
+      <text x="${-p.w/2 + 56}" y="15" class="nact ${waiting ? "wait" : ""}">${waiting ? "Decision needed" : "You talk to the lead"}</text></g>`; })();
+  const repo = (() => { const p = P.repo, has = !!RUN.mr_url || type === "review", opening = stage === "mr" && live && RUN.status === "running";
+    const mrNo = RUN.mr_url ? (RUN.mr_url.match(/(\d+)\/?$/)||[])[1] : null;
+    return `<g class="card repo ${has ? "done" : opening ? "running" : "idle"}" id="grepo" transform="translate(${p.x} ${p.y})" tabindex="0" role="${has ? "link" : "img"}" aria-label="Repository ${esc(RUN.repo.split("/").pop())}" style="--rc:var(--ok)">
+      <rect x="${-p.w/2}" y="${-p.h/2}" width="${p.w}" height="${p.h}" rx="14" class="cbox"/>
+      <rect x="${-p.w/2 + 14}" y="${-p.h/2 + 14}" width="36" height="36" rx="10" class="cav"/>
+      <g transform="translate(${-p.w/2 + 32} ${-p.h/2 + 32})" class="gitglyph"><path d="M-5 -8 v16 M-5 1 c0-5 10-5 10-10"/><circle cx="-5" cy="-9" r="2.6"/><circle cx="-5" cy="9" r="2.6"/><circle cx="5" cy="-10" r="2.6"/></g>
+      <text x="${-p.w/2 + 62}" y="${-p.h/2 + 26}" class="nname fit" data-w="${p.w - 76}">${esc(RUN.repo.split("/").pop())}</text>
+      <text x="${-p.w/2 + 62}" y="${-p.h/2 + 44}" class="nmodel fit" data-w="${p.w - 76}">${esc((type === "review" ? "into " : "") + (RUN.base_branch || ""))}</text>
+      <line x1="${-p.w/2 + 14}" x2="${p.w/2 - 14}" y1="${-p.h/2 + 56}" y2="${-p.h/2 + 56}" class="csep"/>
+      <g transform="translate(${-p.w/2 + 21} ${-p.h/2 + 67})">${has ? `<g class="sicon ok">${ICON.check}</g>` : `<g class="sicon idle">${ICON.dot}</g>`}</g>
+      <text x="${-p.w/2 + 32}" y="${-p.h/2 + 71.5}" class="nact ${has ? "done" : ""} fit" data-w="${p.w - 46}">${RUN.mr_url ? `MR ${mrNo ? "!" + mrNo + " " : ""}${type === "review" ? "under review" : "open"} · click to view` : type === "review" ? "Reviewing " + RUN.branch : opening ? "Opening the MR" : "No MR yet"}</text></g>`; })();
+  const workLab = devs.length && tests.length ? "Build & test" : devs.length ? (devs.length > 1 ? "Developers" : "Developer") : "Tester";
+  const tierY = [["You", ROW.you], [ress.length ? "Lead & research" : "Lead", ROW.lead], [workLab, ROW.dev], [revs.length > 1 ? "Reviewers" : "Reviewer", ROW.rev]].filter(t => t[1] != null);
+  const tiers = tierY.map(([l, y], i) => `${i ? `<line x1="24" x2="${W - 24}" y1="${y - 75}" y2="${y - 75}" class="tierline"/>` : ""}<text x="28" y="${y + 4}" class="grouplab">${l}</text>`).join("");
+
+  $("#rgraph").innerHTML = `<div class="nowbar ${cls}"><span class="nd"></span><b>${esc(now)}</b><span class="muted">${esc(sub)}</span>${timer ? `<span class="nt" id="otimer" data-start="${esc(timer)}">${dur(timer)}</span>` : ""}</div>
+    <div class="gscroll"><svg viewBox="0 0 ${W} ${H}" class="graph" role="img" aria-label="Who works with whom">${tiers}
+    ${edges.map(edgeSvg).join("")}${you}${!["research", "report", "auto"].includes(type) ? repo : ""}${nodes.map(cardSvg).join("")}</svg></div>`;
+  fitAll($("#rgraph"));
+  $$(".card[data-member]").forEach(g => { const open = () => openMember(g.dataset.member); g.onclick = open; g.onkeydown = e => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), open()); });
+  $("#ghuman").onclick = () => { const t = $("#rwait .callout") || $("#rnext .callout"); if (t) t.scrollIntoView({behavior: REDUCED ? "auto" : "smooth", block:"center"}); };
+  const rp = $("#grepo"); if (rp) rp.onclick = () => { if (RUN.mr_url) window.open(RUN.mr_url, "_blank"); }; if (rp) rp.onkeydown = e => e.key === "Enter" && rp.onclick();
+}
+function openMember(id){
+  const steps = iterSteps().filter(s => s.member === id);
+  const all = RUN.steps.filter(s => s.member === id);
+  const pick = steps.find(s => s.status === "running") || steps[steps.length-1] || all[all.length-1];
+  if (pick) openDrawer(pick.id);
+}
+
+/* ---------- gantt: who worked when */
+const secs = t => { const [h,m,s] = (t||"0:0:0").split(":").map(Number); return h*3600+m*60+s; };
+function renderGantt(){
+  const box = $("#rgantt"); if (!box) return;
+  const steps = iterSteps();
+  if (!steps.length){ box.innerHTML = '<div class="muted" style="font-size:13px">Nobody has started yet.</div>'; $("#ganttinfo").textContent = ""; return; }
+  const nowS = secs(new Date().toTimeString().slice(0,8));
+  const t0 = secs(steps[0].started);
+  const norm = t => { let v = secs(t); if (v < t0 - 3600) v += 86400; return v; };
+  let nowN = nowS < t0 - 3600 ? nowS + 86400 : nowS;
+  const spans = steps.map(s => ({s, a: norm(s.started), b: s.ended ? norm(s.ended) : nowN}));
+  const tEnd = Math.max(t0 + 60, ...spans.map(x => x.b));
+  const pct = v => ((v - t0) / (tEnd - t0) * 100).toFixed(3);
+  const members = RUN.team.members.filter(m => steps.some(s => s.member === m.id));
+  const ticks = 5, fmt = v => { v = ((v % 86400) + 86400) % 86400; return `${String(Math.floor(v/3600)).padStart(2,"0")}:${String(Math.floor(v%3600/60)).padStart(2,"0")}`; };
+  $("#ganttinfo").textContent = `${fmt(t0)} → ${RUN.status === "running" && isLiveIter() ? "now" : fmt(tEnd)} · ${dur(steps[0].started, RUN.status==="running"&&isLiveIter()? null : spans[spans.length-1].s.ended || null)}`;
+  box.innerHTML = `<div class="gantt">
+    ${members.map(m => `<div class="gname"><span class="av sm ${m.role}">${esc(initials(m.id))}</span>${esc(m.id)}</div>
+      <div class="glane">${spans.filter(x => x.s.member === m.id).map(x => {
+        const w = Math.max(0.8, pct(x.b) - pct(x.a));
+        return `<button class="gbar ${m.role} ${x.s.status} ${DRAWER&&DRAWER.step===x.s.id?"sel":""}" style="left:${pct(x.a)}%;width:${w}%" data-step="${esc(x.s.id)}" title="${esc(describeStep(x.s))} · ${dur(x.s.started, x.s.ended)}"><span>${esc(describeStep(x.s))}</span></button>`; }).join("")}</div>`).join("")}
+    <div></div><div class="gaxis">${Array.from({length:ticks+1}, (_,i) => `<span style="left:${i/ticks*100}%">${fmt(t0 + (tEnd-t0)*i/ticks)}</span>`).join("")}</div></div>`;
+  $$(".gbar", box).forEach(b => b.onclick = () => openDrawer(b.dataset.step));
+}
+
+function renderSide(){
+  const s = RUN, box = $("#rside");
+  let html = "";
+  const hist = (s.history||[]).find(h => h.iteration === VIEW_ITER);
+  const summary = isLiveIter() ? s.lead_final : hist && (hist.lead_final || hist.impl_report);
+  const it = VIEW_ITER || s.iteration || 1, hEnt = (s.history || []).find(h => h.iteration === it);
+  const wantedNow = isLiveIter() ? (s.outputs_wanted || []) : ((hEnt || {}).outputs_wanted || []);
+  const deliv = isLiveIter() ? (s.delivered || null) : ((hEnt || {}).delivered || null);
+  const fileUrl = f => `/api/runs/${encodeURIComponent(s.id)}/outputs/round-${it}/` + f.split("/").map(encodeURIComponent).join("/");
+  const dRow = ([k, l]) => { if (!wantedNow.includes(k)) return ""; const d = (deliv || {})[k];
+    const st = !deliv ? `<span class="chip"><span class="d"></span>expected</span>` : d && d.ok ? `<span class="chip ok"><span class="d"></span>delivered</span>` : `<span class="chip bad"><span class="d"></span>missing</span>`;
+    let what = "";
+    if (d && d.ok){
+      if (k === "mr") what = `<a href="${esc(d.link)}" target="_blank" rel="noopener">${esc(d.link)}</a>`;
+      else if (k === "worktree") what = `<span class="mono">${esc(d.path)}</span> <span style="margin-left:10px"><button class="linkbtn" data-copy="${esc(d.path)}">Copy path</button> · <a href="vscode://file${esc(d.path)}">Open in VS Code</a></span>`;
+      else if (d.files) what = d.files.map(f => `<a href="${fileUrl(f)}" target="_blank" rel="noopener" class="mono">${esc(f)}</a>`).join(", ");
+      else what = `<span class="muted">In the lead's summary below</span>`;
+    } else if (d && d.detail) what = `<span class="err">${esc(d.detail)}</span>`;
+    return `<tr><td style="white-space:nowrap"><b>${l}</b></td><td>${st}</td><td>${what}</td></tr>`; };
+  const expHtml = wantedNow.length ? `<div class="panel" style="margin-bottom:16px"><h3 class="ptitle">Expected → delivered</h3><table class="t">${OUT_KINDS.map(dRow).join("")}</table></div>` : "";
+  const outs = ((s.outputs || {})[String(VIEW_ITER || s.iteration || 1)] || []);
+  const ob = `/api/runs/${encodeURIComponent(s.id)}/outputs/round-${VIEW_ITER || s.iteration || 1}/`;
+  const outHtml = outs.length ? `<div class="panel" style="margin-bottom:16px"><h3 class="ptitle">Deliverables</h3><table class="t outs">${outs.map(f => {
+      const u = ob + f.split("/").map(encodeURIComponent).join("/");
+      return `<tr><td class="mono" style="font-size:12.5px">${esc(f)}</td><td style="text-align:right;white-space:nowrap"><a href="${u}" target="_blank" rel="noopener">Open</a><a href="${u}?download=1">Download</a></td></tr>`; }).join("")}</table>
+      <p class="faint" style="font-size:12px;margin:8px 0 0">Pages made by the agents open in a sandbox: they can show data but cannot act on this app.</p></div>` : "";
+  $("#rsum").innerHTML = expHtml + outHtml + renderActions(s, it) + `<div class="panel"><h3 class="ptitle">Lead summary${(s.iteration||1)>1?` · round ${VIEW_ITER}`:""}</h3>${summary
+    ? `<div class="md">${md(summary)}</div>` : `<p class="muted" style="margin:6px 0 0">The lead writes a short summary here when the task finishes.</p>`}</div>`;
+  bindActions($("#rsum"));
+  $$("[data-copy]", $("#rsum")).forEach(b => b.onclick = () => { navigator.clipboard && navigator.clipboard.writeText(b.dataset.copy); b.textContent = "Copied"; });
+  html += `<div class="panel"><h3 class="ptitle">Context</h3>
+    <details ${VIEW_ITER===1?"open":""}><summary>Original request</summary><div class="md">${md(s.task)}</div></details>
+    ${(s.followups||[]).map(f => `<details ${f.iteration===VIEW_ITER?"open":""}><summary>Follow-up round ${f.iteration} <span class="faint">${esc(f.at.replace("T"," "))}</span></summary><div class="md">${md(f.text)}</div></details>`).join("")}
+    ${s.approved_plan && isLiveIter()?`<details><summary>Approved plan by ${esc(s.chosen_dev||"")}</summary><div class="md">${md(s.approved_plan)}</div></details>`:""}
+    ${(() => { const st = iterStaffing(); if (!st) return "";
+      return `<details open><summary>Staffing: ${esc(PB_LABEL[st.playbook] || st.playbook)} <span class="faint">· decided by ${st.by === "you" ? "you" : "the lead"}</span></summary>
+        ${st.why ? `<p class="muted" style="margin:6px 0">${esc(st.why)}</p>` : ""}
+        <table class="t">${Object.entries(st.staff || {}).map(([k,v]) => `<tr><td style="white-space:nowrap"><b>${esc(k)}</b></td><td>${esc(v || "—")}</td></tr>`).join("")}</table></details>`; })()}
+    ${(s.resources || []).length ? `<details ${isLiveIter() ? "open" : ""}><summary>Resources</summary><table class="t">${s.resources.map(r => `<tr><td><b>${esc(r.name || r.path.split("/").pop())}</b>${r.from_team ? ' <span class="faint">team</span>' : ""}<div class="faint mono" style="font-size:11.5px">${r.path.includes("/runs/_uploads/") ? "uploaded" : esc(r.path)}</div></td>
+      <td style="white-space:nowrap"><span class="chip ${r.status === "missing" ? "bad" : "ok"}">${esc(r.status === "copied" ? "copied" : r.status === "linked" ? "read in place" : r.status)}</span> <span class="faint">${fmtSize(r.size)}</span>${r.note ? `<div class="faint" style="font-size:12px">${esc(r.note)}</div>` : ""}</td></tr>`).join("")}</table></details>` : ""}
+    ${s.brief && isLiveIter()?`<details><summary>Team brief from the lead</summary><div class="md">${md(s.brief)}</div></details>`:""}
+    ${s.test_gate && isLiveIter()?`<details><summary>Test gate <span class="chip ${s.test_gate.ok?"ok":"bad"}"><span class="d"></span>${s.test_gate.ok?"passed":"failed"}</span> <span class="faint">${esc(s.test_gate.at||"")}</span></summary><div class="mono faint" style="margin:6px 0">$ ${esc(s.test_gate.cmd)}</div><pre class="mono" style="max-height:260px;overflow:auto;background:var(--bg);padding:10px;border-radius:6px;white-space:pre-wrap">${esc(s.test_gate.output)}</pre></details>`:""}
+    ${s.arbitration && isLiveIter()?`<details><summary>Lead arbitration (round ${s.arbitration.round}): ${esc(s.arbitration.decision)}</summary><div class="md">${md(s.arbitration.text)}</div></details>`:""}
+    ${s.access && s.access.results?`<details><summary>Access check results</summary><table class="t"><tr><th>Tool</th><th>Machine</th><th>Lead</th><th>Details</th></tr>${Object.values(s.access.results).map(r=>`<tr><td>${esc(r.id)}</td><td>${r.ok?"✓":"✗"}</td><td>${s.access.lead?(s.access.lead.verdicts[r.id]||"?"):"…"}</td><td class="mono">${esc(r.detail)}</td></tr>`).join("")}</table></details>`:""}
+    <details><summary>Repo, worktree and Python env</summary>
+      <div class="kv" style="margin-top:6px"><span>Repo</span><span class="mono">${esc(s.repo)}</span><span>From</span><span class="mono">${esc(s.base_branch)} ${esc((s.base_sha||"").slice(0,8))}</span>
+        <span>Branch</span><span class="mono">${esc(s.branch)}</span><span>Worktree</span><span class="mono">${esc(s.worktree)}${s.worktree_removed?" (removed)":""}</span></div>
+      <div class="row" style="margin-top:8px"><label class="f grow">Python env for hooks and agents<input id="hvenv" value="${esc(s.repo_venv||"")}" placeholder="auto"></label>
+        <button id="hvenvsave" style="align-self:flex-end">Save</button></div><div id="hvenvmsg" class="muted" style="font-size:12.5px"></div></details></div>`;
+  box.innerHTML = html;
+  $("#hvenvsave").onclick = async () => { try { const r = await api(`/api/runs/${RUN.id}/settings`, {method:"POST", body:{repo_venv:$("#hvenv").value}}); $("#hvenvmsg").textContent = "Saved: " + (r.repo_venv || "auto"); }
+    catch(e){ $("#hvenvmsg").innerHTML = `<span class="err">${esc(e.message)}</span>`; } };
+}
+
+/* ---------- decision callout */
+const OPT = {answer:["Send answer","primary"], approve:["Approve selected plan","primary"], revise:["Request plan changes",""], retry:["Retry this step","primary"],
+  approve_anyway:["Skip review, open MR",""], more_round:["One more fix round","primary"], recheck:["Recheck and continue","primary"],
+  drop_failed:["Drop failing tools and continue",""], grant_tools:["Grant and continue","primary"], skip_tools:["Continue without",""], push:["Push to the MR branch","primary"], reload_retry:["Reload team and retry","primary"], skip_push:["Keep it local",""], review_only:["Review only",""], continue_anyway:["Continue anyway",""], commit_no_verify:["Commit without hooks (--no-verify)",""], abort:["Stop for good","danger"]};
+const KIND_TITLE = {lead_question:"The lead has a question", plan_approval:"Pick a plan", review_exhausted:"Reviewers still request changes",
+  push_confirm:"Push the fixes to the merge request?", staffing:"Review the lead's staffing", team_problem:"The team can't do this yet", no_dev:"No dev in this team", error:"A step failed", access:"Some tools aren't usable", commit_failed:"Commit blocked by pre-commit hook"};
+let WAITKEY = null;
+function renderWait(){
+  const s = RUN, w = s.waiting;
+  const top = $("#rwait"), next = $("#rnext");
+  let box = ["cancelled","done"].includes(s.status) ? next : top;
+  (box === next ? top : next).innerHTML = "";
+  if (s.status === "cancelled"){
+    if (WAITKEY === "cancel") return; WAITKEY = "cancel";
+    box.innerHTML = `<div class="callout info"><h3>Task stopped at “${esc(describeStage(s.stage))}”</h3>
+      <p class="muted">Resuming re-runs this step and keeps the plan, commits and every member's session.</p>
+      <textarea id="resnote" placeholder="Extra instructions for the team before resuming (optional)"></textarea>
+      <div class="row" style="margin-top:10px"><button class="primary" id="resgo">Resume</button><span id="resmsg"></span></div></div>`;
+    $("#resgo").onclick = async () => { try { await api(`/api/runs/${RUN.id}/resume`, {method:"POST", body:{note:$("#resnote").value}}); } catch(e){ $("#resmsg").innerHTML = `<span class="err">${esc(e.message)}</span>`; } };
+    return;
+  }
+  if (s.status === "done"){
+    if (WAITKEY === "done"+s.iteration) return; WAITKEY = "done"+s.iteration;
+    box.innerHTML = `<div class="callout good"><h3>Done. Need more changes? Send a follow-up.</h3>
+      <p class="muted">The lead reads your follow-up with everything done so far, and decides what to do and who works on it (it can bring in more people from the team). Same branch and sessions${s.mr_url?", same MR":""}.</p>
+      <textarea id="fuptext" placeholder="For example: address the MR comments, rename function X, add a test for case Y…"></textarea>
+      ${outputPicker("fupouts")}
+      ${resourcePicker("fupres", "more docs or files for this round")}
+      <div class="row" style="margin-top:10px;align-items:flex-end">
+        <label class="f">Planning<select id="fupgate"><option value="">Team default</option><option value="skip">Skip, small fix</option><option value="lead">Lead review</option><option value="human">I approve</option></select></label>
+        <label class="row" style="gap:6px;font-size:13px"><input type="checkbox" id="fupreload"> Use the latest team config</label>
+        <label class="row" style="gap:6px;font-size:13px"><input type="checkbox" id="fupstaff" ${s.review_staffing?"checked":""}> Review lead's staffing</label><span class="grow"></span>
+        <button class="primary" id="fupgo">Send follow-up</button></div>
+      <details style="margin-top:8px"><summary>Tools for this round: <span class="muted">${esc((s.tools||[]).map(g => g.id).join(", ") || "none")}</span></summary><div id="fuptools" style="margin-top:8px"></div></details><div id="fupmsg"></div></div>`;
+    loadTools().then(() => toolsPicker($("#fuptools"), s.tools || []));
+    bindResources($("#fupres"));
+    $("#fupgo").onclick = async () => { if (!$("#fuptext").value.trim()) return; $("#fupgo").disabled = true;
+      try { WAITKEY = null; await api(`/api/runs/${RUN.id}/followup`, {method:"POST", body:{text:$("#fuptext").value, plan_gate:$("#fupgate").value, reload_team:$("#fupreload").checked, review_staffing:$("#fupstaff").checked, tools: readGrants($("#fuptools")), ...readOutputs($("#fupouts")), resources: readResources($("#fupres"))}}); VIEW_ITER = null; }
+      catch(e){ $("#fupmsg").innerHTML = `<span class="err">${esc(e.message)}</span>`; $("#fupgo").disabled = false; } };
+    return;
+  }
+  if (s.status !== "waiting" || !w){ box.innerHTML = ""; WAITKEY = null; return; }
+  const key = JSON.stringify(w); if (key === WAITKEY) return; WAITKEY = key;
+  if (w.kind === "staffing") return renderStaffing(box, w);
+  if (w.kind === "push_confirm") return renderPush(box, w);
+  if (w.kind === "tool_request") return renderToolRequest(box, w);
+  const plans = w.plans || [];
+  box.innerHTML = `<div class="callout"><h3>${esc(KIND_TITLE[w.kind]||"Your decision is needed")}</h3>
+    <p style="margin:6px 0 10px">${esc(w.message)}</p>
+    ${w.questions?`<div class="md panel" style="padding:10px 14px">${md(w.questions)}</div>`:""}
+    ${plans.length?`<div class="row" style="margin:8px 0">${plans.map(p=>`<label class="row" style="gap:6px"><input type="radio" name="wplan" value="${esc(p)}" ${p===(s.chosen_dev||plans[0])?"checked":""}> Plan by ${esc(p)}</label>`).join("")}</div>
+      ${plans.map(p=>`<details><summary>Read plan by ${esc(p)}</summary><div class="md">${md(s.plans[p])}</div></details>`).join("")}`:""}
+    ${w.kind==="access"&&(w.failed||[]).length?w.failed.map(t => `<div class="row" style="margin:6px 0"><span class="chip bad"><span class="d"></span>${esc(t)}</span>
+        ${w.logins&&w.logins[t]?`<button data-rlogin="${esc(t)}">Sign in</button><span class="mono faint">${esc(w.logins[t])}</span>`:""}</div>`).join(""):""}
+    ${w.hook_output?`<details open><summary>Pre-commit hook output</summary><pre class="mono" style="max-height:280px;overflow:auto;background:var(--bg);padding:10px;border-radius:6px;white-space:pre-wrap">${esc(w.hook_output)}</pre></details>
+      <p class="muted" style="font-size:12.5px">“Retry this step” only retries the commit, for example after you fix the environment. The dev is not asked to code again.</p>`:""}
+    ${w.lead && !w.questions?`<details open><summary>Lead's arbitration</summary><div class="md">${md(w.lead)}</div></details>`:""}
+    ${w.report?`<details><summary>Lead's access report</summary><div class="md">${md(w.report)}</div></details>`:""}
+    ${s.lead_assessment && ["plan_approval","lead_question"].includes(w.kind)?`<details><summary>Lead's latest assessment</summary><div class="md">${md(s.lead_assessment)}</div></details>`:""}
+    <textarea id="wtext" style="margin-top:10px" placeholder="${w.kind==="lead_question"?"Answer the lead's question…":"Extra instructions for the team (optional)…"}"></textarea>
+    <div class="row" style="margin-top:10px">${w.options.map(o=>`<button class="${(OPT[o]||[])[1]||""}" data-opt="${o}">${esc((OPT[o]||[o])[0])}</button>`).join("")}</div></div>`;
+  $$("[data-rlogin]", box).forEach(b => b.onclick = async () => { const r = await api(`/api/runs/${RUN.id}/login/${b.dataset.rlogin}`, {method:"POST"}); b.textContent = r.opened ? "Terminal opened" : "Run the command shown"; });
+  $$("[data-opt]", box).forEach(b => b.onclick = async () => {
+    if (b.dataset.opt === "abort" && !confirm("Stop this task for good?")) return;
+    const choice = ($('input[name="wplan"]:checked', box)||{}).value;
+    try { WAITKEY = null; await api(`/api/runs/${RUN.id}/answer`, {method:"POST", body:{action:b.dataset.opt, text:$("#wtext").value, choice}}); } catch(e){ alert(e.message); }
+  });
+}
+function renderPush(box, w){
+  if (w.commits === undefined){   // a task that started waiting before this screen existed
+    const lines = (w.questions || "").replace(/```/g, "").trim();
+    w = {...w, commits: lines, n_commits: lines.split("\n").filter(l => /^[0-9a-f]{7,}\s/.test(l)).length,
+         can_amend: true, mr_last_commit: "the MR's last commit", default_message: ""};
+  }
+  const opt = (v, label, hint, on, dis) => `<label class="pushopt ${dis ? "dis" : ""}"><input type="radio" name="pmode" value="${v}" ${on ? "checked" : ""} ${dis ? "disabled" : ""}>
+    <span><b>${label}</b><span class="faint">${hint}</span></span></label>`;
+  box.innerHTML = `<div class="callout"><h3>Push the fixes to the merge request?</h3>
+    <p style="margin:6px 0 10px">${esc(w.message)}</p>
+    <pre class="mono" style="background:var(--bg);padding:10px 12px;border-radius:8px;margin:0 0 12px;white-space:pre-wrap">${esc(w.commits || "")}</pre>
+    <div class="pushopts">
+      ${opt("asis", "Push as is", `Adds ${w.n_commits} commit(s) on top of the MR.`, true, false)}
+      ${opt("squash", "Squash this round into one commit", w.n_commits > 1 ? "One new commit on top of the MR." : "Already one commit.", false, w.n_commits <= 1)}
+      ${opt("amend", "Fold into the MR's last commit", w.can_amend ? `Rewrites <span class="mono">${esc(w.mr_last_commit)}</span> so the MR keeps the same number of commits. Needs a force push; it is refused if someone pushed to the MR meanwhile.` : "Not possible: the MR has no commit of its own before these fixes.", false, !w.can_amend)}
+    </div>
+    <label class="f" id="pmsgl" style="margin-top:10px;display:none">Commit message<textarea id="pmsg" rows="2"></textarea></label>
+    <div class="row" style="margin-top:12px"><button class="primary" data-popt="push">Push</button><button data-popt="skip_push">Keep it local</button>
+      <span class="grow"></span><button class="ghost danger" data-popt="abort">Stop task</button></div></div>`;
+  const sync = () => { const m = ($('input[name="pmode"]:checked', box) || {}).value;
+    $("#pmsgl", box).style.display = m === "asis" ? "none" : "";
+    if (m === "squash" && !$("#pmsg").dataset.touched) $("#pmsg").value = w.default_message || "";
+    if (m === "amend" && !$("#pmsg").dataset.touched) $("#pmsg").value = (w.mr_last_commit || "").replace(/^\S+\s/, "");
+    $('[data-popt="push"]', box).textContent = m === "amend" ? "Force push (with lease)" : "Push"; };
+  $$('input[name="pmode"]', box).forEach(r => r.onchange = sync); $("#pmsg").oninput = () => $("#pmsg").dataset.touched = "1"; sync();
+  $$("[data-popt]", box).forEach(b => b.onclick = async () => {
+    const act = b.dataset.popt, mode = ($('input[name="pmode"]:checked', box) || {}).value;
+    if (act === "abort" && !confirm("Stop this task for good?")) return;
+    if (act === "push" && mode === "amend" && !confirm("This rewrites the MR's last commit and force-pushes (with lease). Continue?")) return;
+    try { WAITKEY = null; await api(`/api/runs/${RUN.id}/answer`, {method:"POST", body:{action:act, data:{mode, message: mode === "asis" ? "" : $("#pmsg").value}}}); } catch(e){ alert(e.message); }
+  });
+}
+function renderToolRequest(box, w){
+  const reqs = w.requests || [];
+  box.innerHTML = `<div class="callout"><h3>The lead asks for tools</h3>
+    <p style="margin:6px 0 10px">${esc(w.message)}</p>
+    <table class="t">${reqs.map(r => `<tr><td style="white-space:nowrap"><b>${esc(r.label || r.id)}</b></td><td style="white-space:nowrap">for ${esc((r.new_roles || r.roles).map(x => ROLE_VI[x] || x).join(", "))}</td><td>${esc(r.why || "")}</td></tr>`).join("")}</table>
+    <p class="faint" style="font-size:12.5px;margin:10px 0 6px">Agents get read-only access. Anything they want to post (Jira, MR comments) comes back to you as an action to approve.</p>
+    <div id="treq"></div>
+    <div class="row" style="margin-top:10px"><button class="primary" data-topt="grant_tools">Grant and continue</button><button data-topt="skip_tools">Continue without</button>
+      <span class="grow"></span><button class="ghost danger" data-topt="abort">Stop task</button></div><div id="treqmsg"></div></div>`;
+  loadTools().then(() => toolsPicker($("#treq"), reqs.map(r => ({id:r.id, roles:r.roles, params:r.params || {}})), "grant", {only: reqs.map(r => r.id)}));
+  $$("[data-topt]", box).forEach(b => b.onclick = async () => {
+    const act = b.dataset.topt;
+    if (act === "abort" && !confirm("Stop this task for good?")) return;
+    const data = act === "grant_tools" ? {tools: readGrants($("#treq"))} : {};
+    try { WAITKEY = null; await api(`/api/runs/${RUN.id}/answer`, {method:"POST", body:{action:act, data}}); }
+    catch(e){ $("#treqmsg").innerHTML = `<span class="err">${esc(e.message)}</span>`; }
+  });
+}
+function renderActions(s, it){
+  const acts = (s.actions || []).filter(a => (a.iteration || 1) === it);
+  if (!acts.length) return "";
+  const st = {proposed:["wait","waiting for you"], done:["ok","done"], dismissed:["","dismissed"], failed:["bad","failed"]};
+  return `<div class="panel" style="margin-bottom:16px"><h3 class="ptitle">Proposed actions</h3>
+    <p class="faint" style="font-size:12.5px;margin:2px 0 6px">The lead suggests these. Nothing is posted until you approve it.</p>
+    ${acts.map(a => `<div class="act" data-act="${esc(a.id)}"><div class="row" style="gap:8px"><b>${esc(a.label)}</b><span class="mono">${esc(a.target)}</span><span class="grow"></span>
+        <span class="chip ${st[a.status][0]}"><span class="d"></span>${st[a.status][1]}</span></div>
+      <div class="md">${md(a.body)}</div>
+      ${a.result ? `<div class="${a.status === "failed" ? "err" : "faint"}" style="font-size:12.5px">${esc(a.result)}</div>` : ""}
+      ${["proposed","failed"].includes(a.status) ? `<div class="row" style="margin-top:6px"><button class="primary" data-aop="approve">${a.status === "failed" ? "Try again" : "Approve and post"}</button><button data-aop="edit">Edit</button><button class="ghost" data-aop="dismiss">Dismiss</button></div>` : ""}</div>`).join("")}</div>`;
+}
+function bindActions(root){
+  $$("[data-act]", root).forEach(el => $$("[data-aop]", el).forEach(b => b.onclick = async () => {
+    const a = (RUN.actions || []).find(x => x.id === el.dataset.act); if (!a) return;
+    const send = async (op, body) => { b.disabled = true;
+      try { const r = await api(`/api/runs/${RUN.id}/actions/${a.id}`, {method:"POST", body:{op, body}}); Object.assign(a, r); renderSide(); }
+      catch(e){ alert(e.message); b.disabled = false; } };
+    if (b.dataset.aop === "dismiss") return send("dismiss");
+    if (b.dataset.aop === "approve"){ if (confirm(`${a.label} ${a.target}: post it now?`)) send("approve"); return; }
+    const wrap = document.createElement("div"); wrap.className = "modal";
+    wrap.innerHTML = `<div class="panel"><div class="row"><h3 class="grow">${esc(a.label)} <span class="mono">${esc(a.target)}</span></h3><button class="ghost" id="ac">Cancel</button><button class="primary" id="ap">Approve and post</button></div>
+      <textarea id="at" style="min-height:240px">${esc(a.body)}</textarea></div>`;
+    document.body.appendChild(wrap);
+    $("#ac", wrap).onclick = () => wrap.remove();
+    $("#ap", wrap).onclick = async () => { const body = $("#at", wrap).value; wrap.remove(); await send("approve", body); };
+  }));
+}
+function renderStaffing(box, w){
+  const p = w.proposal || {}, staff = p.staff || {};
+  const row = m => { const on = m.id in staff;
+    return `<tr class="${on ? "" : "bench"}"><td style="width:28px"><input type="checkbox" data-sid="${esc(m.id)}" ${on ? "checked" : ""} aria-label="Staff ${esc(m.id)}"></td>
+      <td style="white-space:nowrap"><span class="av sm ${m.role}">${esc(initials(m.id))}</span> <b>${esc(m.id)}</b><div class="faint" style="font-size:12px">${esc(ROLE_VI[m.role])} · ${esc(m.provider)} ${esc(m.model || "default")}</div>${m.focus ? `<div class="faint" style="font-size:12px">focus: ${esc(m.focus)}</div>` : ""}</td>
+      <td><span class="benchnote faint">Not on this task</span><textarea data-sjob="${esc(m.id)}" rows="2" placeholder="What this member does for this task">${esc(staff[m.id] || "")}</textarea></td></tr>`; };
+  box.innerHTML = `<div class="callout"><h3>Review the lead's staffing</h3>
+    <p style="margin:6px 0 10px">${esc(w.message)}</p>
+    <div class="staffgrid">
+      <label class="f">Playbook<select id="spb">${Object.entries(w.playbooks || {}).map(([k, d]) => `<option value="${k}" ${k === p.playbook ? "selected" : ""} title="${esc(d)}">${esc(PB_LABEL[k] || k)}</option>`).join("")}</select></label>
+      ${p.playbook === "review" || p.target ? `<label class="f">What to review<input id="starget" value="${esc(p.target || "")}" placeholder="MR link, !number or branch"></label>` : ""}
+    </div>
+    ${p.why ? `<p class="muted" style="margin:8px 0"><b>Why:</b> ${esc(p.why)}</p>` : ""}
+    <table class="t staff"><thead><tr><th></th><th>Member</th><th>Job for this task</th></tr></thead><tbody>${(w.roster || []).map(row).join("")}</tbody></table>
+    ${p.auto_added && p.auto_added.length ? `<p class="faint" style="font-size:12.5px">Added because the playbook needs them: ${p.auto_added.map(esc).join(", ")}</p>` : ""}
+    <label class="f" style="margin-top:10px">Team brief<textarea id="sbrief" rows="5">${esc(p.brief || "")}</textarea></label>
+    ${p.research ? `<p class="muted" style="font-size:13px"><b>Research first:</b> ${esc(p.research)}</p>` : ""}
+    <details><summary>Lead's full note</summary><div class="md">${md(p.note || "")}</div></details>
+    <textarea id="wtext" style="margin-top:10px" placeholder="Feedback for the lead, if you send it back…"></textarea>
+    <div class="row" style="margin-top:10px"><button class="primary" data-sopt="approve">Approve and start</button>
+      <button data-sopt="edit">Start with my edits</button><button data-sopt="revise">Send back to the lead</button>
+      <span class="grow"></span><button class="ghost danger" data-sopt="abort">Stop task</button></div></div>`;
+  $$("[data-sid]", box).forEach(c => c.onchange = () => c.closest("tr").classList.toggle("bench", !c.checked));
+  $$("[data-sopt]", box).forEach(b => b.onclick = async () => {
+    const act = b.dataset.sopt;
+    if (act === "abort" && !confirm("Stop this task for good?")) return;
+    if (act === "revise" && !$("#wtext").value.trim()) { $("#wtext").focus(); $("#wtext").placeholder = "Tell the lead what to change first…"; return; }
+    const staffOut = {}; $$("[data-sid]", box).forEach(c => { if (c.checked) staffOut[c.dataset.sid] = $(`[data-sjob="${CSS.escape(c.dataset.sid)}"]`, box).value.trim(); });
+    const data = {playbook: $("#spb").value, staff: staffOut, brief: $("#sbrief").value, ...($("#starget") ? {target: $("#starget").value.trim()} : {})};
+    try { WAITKEY = null; await api(`/api/runs/${RUN.id}/answer`, {method:"POST", body:{action:act, text:$("#wtext").value, data}}); } catch(e){ alert(e.message); }
+  });
+}
+function describeStage(st){ if (st === "done") return "Complete"; const k = STAGE_TO_STATION[st]; return ST_LABEL[k] || st; }
+
+/* ---------- events */
+function onEvent(ev){
+  if (ev.step){
+    (EV[ev.step] = EV[ev.step] || []).push(ev);
+    if (["tool","text","thinking"].includes(ev.kind)){
+      LASTLIVE[ev.step] = ev.kind === "tool" ? prettyAct(ev.text.split("\n")[0]).slice(0,120) : (ev.kind === "thinking" ? "thinking…" : ev.text.replace(/\s+/g," ").slice(0,120));
+      const st = RUN && RUN.steps.find(x => x.id === ev.step);
+      const el = st && $(`#nact-${CSS.escape(st.member)}`); if (el) { el.textContent = LASTLIVE[ev.step]; fitText(el); }
+    }
+    if (DRAWER && DRAWER.step === ev.step && DRAWER.tab === "log") appendLog($("#dlog"), ev, true);
+    if (!RUN || !RUN.steps.some(s => s.id === ev.step)) scheduleRefresh();
+  } else {
+    GLOBAL.push(ev);
+    const f = $("#rfeed"); if (!f) return;
+    const stick = f.scrollTop + f.clientHeight >= f.scrollHeight - 30;
+    f.insertAdjacentHTML("beforeend", feedLine(ev)); if (stick) f.scrollTop = f.scrollHeight;
+  }
+}
+let RT = null; function scheduleRefresh(){ clearTimeout(RT); RT = setTimeout(() => RUN && refreshRun(RUN.id), 250); }
+function feedLine(ev){
+  const txt = ev.kind === "stage" ? `Moved to: ${describeStage(ev.text)}` : ev.kind === "human" ? `You: ${ev.text}` : ev.text;
+  return `<div class="e"><span class="ts">${esc(ev.ts)}</span><span class="${ev.kind}">${esc(txt)}</span></div>`;
+}
+
+/* ---------- drawer */
+function openDrawer(stepId){ DRAWER = {step: stepId, tab: (RUN.steps.find(s=>s.id===stepId)||{}).status === "running" ? "log" : "out"}; renderDrawer(); $("#drawer").classList.add("open"); $("#scrim").classList.add("open"); renderGantt(); }
+function closeDrawer(){ DRAWER = null; $("#drawer").classList.remove("open"); $("#scrim").classList.remove("open"); if (RUN && $("#rgantt")) renderGantt(); }
+$("#scrim").onclick = closeDrawer;
+document.addEventListener("keydown", e => { if (e.key === "Escape" && DRAWER) closeDrawer(); });
+async function renderDrawer(){
+  const s = RUN.steps.find(x => x.id === DRAWER.step); if (!s) return;
+  const m = RUN.team.members.find(x => x.id === s.member) || {role:s.role, id:s.member};
+  const same = RUN.steps.filter(x => x.member === s.member);
+  const d = $("#drawer"); d.style.setProperty("--rc", `var(--${m.role})`);
+  d.innerHTML = `<div class="dh">
+    <div class="row"><span class="av ${m.role}">${esc(initials(m.id))}</span>
+      <div class="grow" style="min-width:0"><div style="font-weight:650;font-size:16px">${esc(m.id)} <span class="muted" style="font-weight:400;font-size:13px">${ROLE_VI[m.role]} · ${esc(s.provider)} ${esc(s.model)}</span></div>
+        <div class="muted" style="font-size:13px">${esc(describeStep(s))} · ${s.status==="running"?'<span style="color:var(--human)">working</span>':s.status==="ok"?"done":'<span class="err">failed</span>'} · ${esc(s.started)}${s.ended?` → ${esc(s.ended)}`:""} (${dur(s.started,s.ended)})${s.cost_usd?` · ~$${s.cost_usd.toFixed(3)}`:""}</div></div>
+      <button class="ghost" id="dclose" aria-label="Close">Close</button></div>
+    ${s.error?`<div class="err" style="font-size:12.5px;margin-top:8px;white-space:pre-wrap">${esc(s.error)}</div>`:""}
+    ${RUN.sessions[m.id]?`<div class="faint" style="font-size:12px;margin-top:6px">Session ${esc(RUN.sessions[m.id])}</div>`:""}
+    ${same.length>1?`<div class="attempts">${same.map(x => `<button data-att="${esc(x.id)}" class="${x.id===s.id?"on":""}">${(RUN.iteration||1)>1?`L${x.iter||1} · `:""}${esc(describeStep(x))}</button>`).join("")}</div>`:""}
+    <div class="tabs">${[["log","Activity"],["out","Result"],["prompt","Prompt sent"]].map(([k,l]) => `<button data-tab="${k}" class="${DRAWER.tab===k?"on":""}">${l}</button>`).join("")}</div></div>
+    <div class="db" id="dbody"></div>`;
+  $("#dclose").onclick = closeDrawer;
+  $$("[data-att]", d).forEach(b => b.onclick = () => { DRAWER.step = b.dataset.att; renderDrawer(); renderGantt(); });
+  $$("[data-tab]", d).forEach(b => b.onclick = () => { DRAWER.tab = b.dataset.tab; renderDrawer(); });
+  const body = $("#dbody");
+  if (DRAWER.tab === "log"){
+    body.innerHTML = `<div class="log" id="dlog"></div>`;
+    const evs = (EV[s.id]||[]).filter(e => !["step_start","step_end"].includes(e.kind));
+    evs.forEach(e => appendLog($("#dlog"), e, false));
+    if (!evs.length) $("#dlog").innerHTML = '<div class="muted">No activity yet.</div>';
+    body.scrollTop = body.scrollHeight;
+  } else if (DRAWER.tab === "out"){
+    body.innerHTML = '<div class="muted"><span class="spin"></span></div>';
+    const c = (await api(`/api/runs/${RUN.id}/artifact/${s.id}`)).content;
+    body.innerHTML = `<div class="md">${c ? md(c) : `<p class="muted">${s.status==="running"?"No result yet, this step is still running. See the Activity tab.":"This step returned no result."}</p>`}</div>`;
+  } else {
+    const c = (await api(`/api/runs/${RUN.id}/prompt/${s.id}`)).content;
+    body.innerHTML = `<div class="prompt">${esc(c)}</div>`;
+  }
+}
+function appendLog(box, ev, live){
+  if (!box || ["step_start","step_end"].includes(ev.kind)) return;
+  if (box.firstElementChild && box.firstElementChild.classList.contains("muted")) box.innerHTML = "";
+  const body = ev.kind === "text" ? `<div class="text md">${md(ev.text)}</div>`
+    : ev.kind === "tool" ? (() => { const i = ev.text.indexOf(":"); return `<div class="tool"><b>${esc(i>0?ev.text.slice(0,i):"tool")}</b>${esc(i>0?ev.text.slice(i+1):ev.text)}</div>`; })()
+    : `<div class="${ev.kind}">${esc(ev.text)}</div>`;
+  const db = $("#dbody"); const stick = !live || (db && db.scrollTop + db.clientHeight >= db.scrollHeight - 40);
+  box.insertAdjacentHTML("beforeend", `<div class="ln"><span class="ts">${esc(ev.ts)}</span>${body}</div>`);
+  if (live && stick && db) db.scrollTop = db.scrollHeight;
+}
+
+/* =================================================================== start */
+loadAccounts();
+if (!location.hash) location.hash = "#/connections"; else route();
+</script>
+</body>
+</html>

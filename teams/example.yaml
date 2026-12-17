@@ -1,0 +1,35 @@
+# Example team. Copy it on the Team page ("Duplicate as new team") and adjust.
+# Your own team files stay local (teams/*.yaml is git-ignored except this example).
+name: example
+description: "Claude lead, Codex dev, Antigravity reviewer"
+members:
+  - id: lead
+    role: lead
+    provider: claude
+    model: ""
+    rules: lead.md
+  - id: dev-1
+    role: dev
+    provider: codex
+    model: ""
+    rules: dev.md
+  - id: rev-1
+    role: reviewer
+    provider: agy
+    model: ""
+    rules: review.md
+    focus: correctness and edge cases
+settings:
+  plan_gate: lead
+  max_plan_rounds: 2
+  max_review_rounds: 3
+  reviewer_fresh_session: true
+  lead_final_review: true
+  step_timeout_min: 45
+  report_language: English
+  mr:
+    enabled: true
+    tool: glab
+    draft: true
+    remote: origin
+    post_notes: false

@@ -1,0 +1,88 @@
+# Provider (CLI), danh mục model có version, giới hạn role, flag theo role, cách kiểm tra đăng nhập.
+# Danh mục model tra theo docs chính thức ngày 2026-12-16. Model đổi thường xuyên:
+#   - agy: bấm "Lấy danh sách từ CLI" ở tab Tài khoản (chạy `agy models`) để có đúng slug của tài khoản bạn.
+#   - Trên UI luôn có ô "custom…" để gõ model id bất kỳ.
+
+roles:
+  # Mỗi role có nhiệm vụ chung (prompts/*.md); từng member có thể thêm "focus" riêng trên trang Team.
+  lead:       {min: 1, max: 1, label: "Lead",       duty: "Plans with the devs, approves, arbitrates, reports to you"}
+  researcher: {min: 0, max: 2, label: "Researcher", duty: "Investigates new problems: docs, papers, data checks; never edits code"}
+  dev:        {min: 0, max: 3, label: "Dev",        duty: ">1 dev: all propose plans, the lead picks one to build"}
+  tester:     {min: 0, max: 1, label: "Tester",     duty: "Writes tests from the brief, independently of the dev"}
+  reviewer:   {min: 0, max: 3, label: "Reviewer",   duty: "Reviews in parallel; each judges only its focus"}
+
+providers:
+  claude:
+    label: "Claude Code"
+    command: claude
+    login_command: "claude auth login"
+    status_command: ["claude", "auth", "status", "--json"]   # exit 0 = đã đăng nhập
+    effort_style: flag            # --effort <level>
+    # Lưu ý: claude -p (headless) trừ vào Agent SDK credit riêng, không dùng limit interactive.
+    models:
+      - {id: "",                 label: "Account default (Opus 5.5 on Pro/Max)"}
+      - {id: claude-opus-5-5,    label: "Claude Opus 5.5",  efforts: [low, medium, high, xhigh, max]}
+      - {id: opus,               label: "Claude Opus 5.5 (alias opus)", efforts: [low, medium, high, xhigh, max]}
+      - {id: sonnet,             label: "Claude Sonnet 5.5 (alias sonnet)", efforts: [low, medium, high, xhigh, max]}
+      - {id: claude-haiku-5-5,   label: "Claude Haiku 5.5", efforts: [low, medium, high, xhigh, max]}
+      - {id: claude-fable-5-2,   label: "Claude Fable 5.2", note: "may bill usage credits instead of plan limits", efforts: [low, medium, high, xhigh, max]}
+      - {id: claude-fable-5-1,   label: "Claude Fable 5.1", note: "may bill usage credits", efforts: [low, medium, high, xhigh, max]}
+    role_args:
+      dev:      ["--permission-mode", "acceptEdits", "--allowedTools", "Bash"]
+      # Reviewer/lead: được chạy mọi lệnh Bash nhưng bên trong Claude Code sandbox
+      # (chỉ ghi được trong worktree + cache, mạng chỉ tới gitlab/aws). Lệnh nguy hiểm (push, reset...)
+      # bị chặn trong config/claude-readonly-settings.json. Orchestrator vẫn hoàn tác mọi thay đổi file sau bước.
+      reviewer: ["--permission-mode", "dontAsk", "--settings", "{root}/config/claude-readonly-settings.json",
+                 "--allowedTools", "Read,Grep,Glob,Bash"]
+      lead:     ["--permission-mode", "dontAsk", "--settings", "{root}/config/claude-readonly-settings.json",
+                 "--allowedTools", "Read,Grep,Glob,Bash"]
+      researcher: ["--permission-mode", "dontAsk", "--settings", "{root}/config/claude-readonly-settings.json",
+                   "--allowedTools", "Read,Grep,Glob,Bash,WebSearch,WebFetch"]
+      tester:   ["--permission-mode", "acceptEdits", "--allowedTools", "Bash"]
+
+  codex:
+    label: "Codex CLI"
+    command: codex
+    login_command: "codex login"
+    status_command: ["codex", "login", "status"]              # exit 0 = đã đăng nhập
+    effort_style: codex_config    # -c model_reasoning_effort=<level>
+    models:
+      - {id: "",             label: "Codex default"}
+      - {id: gpt-6.3-astra,  label: "GPT-6.3 Astra", note: "strongest, hard end-to-end work", efforts: [low, medium, high, xhigh]}
+      - {id: gpt-6.2-sol,    label: "GPT-6.2 Sol",   note: "everyday coding", efforts: [low, medium, high, xhigh]}
+      - {id: gpt-6.1-terra,  label: "GPT-6.1 Terra", note: "fast and efficient; needs Codex CLI ≥ 0.159", efforts: [low, medium, high, xhigh]}
+      - {id: gpt-6-luna,     label: "GPT-6 Luna",    note: "cheapest, focused tasks", efforts: [low, medium, high, xhigh]}
+      - {id: gpt-6.2-astra,  label: "GPT-6.2 Astra (previous)", efforts: [low, medium, high, xhigh]}
+      - {id: gpt-6.1-sol,    label: "GPT-6.1 Sol (previous)",   efforts: [low, medium, high, xhigh]}
+    role_args:
+      dev:      ["--sandbox", "workspace-write"]
+      reviewer: ["--sandbox", "workspace-write"]   # cần ghi cache khi chạy test; orchestrator hoàn tác thay đổi sau review
+      lead:     ["--sandbox", "read-only"]
+      researcher: ["--sandbox", "read-only"]
+      tester:   ["--sandbox", "workspace-write"]
+
+  agy:
+    label: "Antigravity CLI"
+    command: agy
+    login_command: "agy"          # agy đăng nhập trong phiên interactive đầu tiên
+    status_command: ["agy", "models"]                          # chạy được = đã đăng nhập; đồng thời lấy danh sách model
+    effort_style: flag            # --effort <level> (slug có hậu tố effort thì không cần)
+    # Slug agy gồm cả mức effort. Danh sách dưới là mặc định; bấm "Lấy danh sách từ CLI" để thay bằng danh sách thật.
+    models:
+      - {id: "",                        label: "Account default"}
+      - {id: gemini-4-neon-medium,      label: "Gemini 4 Neon (Medium)",   note: "paid AI Pro / Ultra"}
+      - {id: gemini-4-neon-high,        label: "Gemini 4 Neon (High)",     note: "paid AI Pro / Ultra"}
+      - {id: gemini-4-neon-xhigh,       label: "Gemini 4 Neon (XHigh)",    note: "paid AI Pro / Ultra"}
+      - {id: gemini-4-hydrogen-medium,  label: "Gemini 4 Hydrogen (Medium)", note: "all plans"}
+      - {id: gemini-4-hydrogen-high,    label: "Gemini 4 Hydrogen (High)",   note: "all plans"}
+      - {id: gemini-4-hydrogen-xhigh,   label: "Gemini 4 Hydrogen (XHigh)",  note: "all plans"}
+      - {id: gemini-4-carbon-medium,    label: "Gemini 4 Carbon (Medium)", note: "paid AI Pro / Ultra"}
+      - {id: gemini-4-carbon-high,      label: "Gemini 4 Carbon (High)",   note: "paid AI Pro / Ultra"}
+    role_args:
+      # agy không có chế độ read-only qua flag; reviewer/lead được dặn trong prompt,
+      # và orchestrator tự hoàn tác mọi thay đổi file sau bước review.
+      dev:      ["--dangerously-skip-permissions"]
+      reviewer: []
+      lead:     []
+      researcher: []
+      tester:   ["--dangerously-skip-permissions"]

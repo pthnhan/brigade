@@ -1,0 +1,64 @@
+{
+  "sandbox": {
+    "enabled": true,
+    "autoAllowBashIfSandboxed": true,
+    "allowUnsandboxedCommands": false,
+    "filesystem": {
+      "allowWrite": [
+        "~/.cache",
+        "~/Library/Caches"
+      ]
+    },
+    "network": {
+      "allowedDomains": [
+        "gitlab.com",
+        "*.gitlab.com",
+        "github.com",
+        "api.github.com",
+        "*.amazonaws.com",
+        "pypi.org",
+        "files.pythonhosted.org",
+        "*.atlassian.net",
+        "api.atlassian.com"
+      ],
+      "allowUnixSockets": [
+        "{root}/runs/.agent.sock"
+      ]
+    }
+  },
+  "permissions": {
+    "deny": [
+      "Edit",
+      "Write",
+      "NotebookEdit",
+      "Bash(git push*)",
+      "Bash(git commit*)",
+      "Bash(git reset*)",
+      "Bash(git checkout*)",
+      "Bash(git switch*)",
+      "Bash(git rebase*)",
+      "Bash(git merge*)",
+      "Bash(git pull*)",
+      "Bash(git stash*)",
+      "Bash(git clean*)",
+      "Bash(git branch -D*)",
+      "Bash(git tag*)",
+      "Bash(glab mr create*)",
+      "Bash(glab mr merge*)",
+      "Bash(glab mr update*)",
+      "Bash(glab mr close*)",
+      "Bash(glab mr note*)",
+      "Bash(glab mr approve*)",
+      "Bash(glab api*)",
+      "Bash(gh pr create*)",
+      "Bash(gh pr merge*)",
+      "Bash(gh api*)",
+      "Bash(rm -rf*)",
+      "Bash(sudo*)",
+      "Bash(security*)",
+      "Bash(glab issue note*)",
+      "Bash(gh pr comment*)",
+      "Bash(gh issue comment*)"
+    ]
+  }
+}

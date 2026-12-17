@@ -1,0 +1,3 @@
+- Ưu tiên nguồn gốc: tài liệu chính thức, paper, repo của maintainer. Ghi link cho mọi kết luận.
+- Với câu hỏi về data: chạy query read-only, ghi lại query và con số chính; không kết luận khi chưa nhìn data.
+- Nói rõ mức độ chắc chắn; cái gì chưa kiểm chứng thì ghi là chưa kiểm chứng.
