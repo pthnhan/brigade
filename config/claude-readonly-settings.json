@@ -7,19 +7,21 @@
       "allowWrite": [
         "~/.cache",
         "~/Library/Caches"
+      ],
+      "denyRead": [
+        "~/.config/glab-cli",
+        "~/.config/gh",
+        "~/Library/Application Support/glab-cli",
+        "~/.aws/sso",
+        "~/.aws/credentials",
+        "~/.aws/cli/cache"
       ]
     },
     "network": {
       "allowedDomains": [
-        "gitlab.com",
-        "*.gitlab.com",
-        "github.com",
-        "api.github.com",
         "*.amazonaws.com",
         "pypi.org",
-        "files.pythonhosted.org",
-        "*.atlassian.net",
-        "api.atlassian.com"
+        "files.pythonhosted.org"
       ],
       "allowUnixSockets": [
         "{root}/runs/.agent.sock"
@@ -37,12 +39,17 @@
       "Bash(git checkout*)",
       "Bash(git switch*)",
       "Bash(git rebase*)",
-      "Bash(git merge*)",
+      "Bash(git merge)",
+      "Bash(git merge *)",
       "Bash(git pull*)",
       "Bash(git stash*)",
       "Bash(git clean*)",
       "Bash(git branch -D*)",
-      "Bash(git tag*)",
+      "Bash(git tag -a *)",
+      "Bash(git tag -d *)",
+      "Bash(git tag -f *)",
+      "Bash(git tag -s *)",
+      "Bash(git tag -m *)",
       "Bash(glab mr create*)",
       "Bash(glab mr merge*)",
       "Bash(glab mr update*)",
@@ -53,12 +60,25 @@
       "Bash(gh pr create*)",
       "Bash(gh pr merge*)",
       "Bash(gh api*)",
-      "Bash(rm -rf*)",
+      "Bash(rm -rf /*)",
+      "Bash(rm -rf ~*)",
+      "Bash(rm -rf $HOME*)",
+      "Bash(rm -rf ..*)",
+      "Bash(rm -rf .brigade*)",
+      "Bash(rm -rf ./.brigade*)",
+      "Bash(rm -rf .git*)",
+      "Bash(rm -rf ./.git*)",
       "Bash(sudo*)",
       "Bash(security*)",
       "Bash(glab issue note*)",
       "Bash(gh pr comment*)",
-      "Bash(gh issue comment*)"
+      "Bash(gh issue comment*)",
+      "Read(~/.config/glab-cli/**)",
+      "Read(~/.config/gh/**)",
+      "Read(~/Library/Application Support/glab-cli/**)",
+      "Read(~/.aws/sso/**)",
+      "Read(~/.aws/credentials)",
+      "Read(~/.aws/cli/cache/**)"
     ]
   }
 }

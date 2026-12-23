@@ -66,6 +66,7 @@ PLAYBOOK_NEEDS = {"build": ["dev"], "quickfix": ["dev"], "research": ["researche
                   "review": ["reviewer"], "fix": ["dev"]}
 OUT_DIR = ".brigade-out"
 RES_DIR = ".brigade-res"
+REPOS_DIR = ".brigade-repos"        # extra repositories of a multi-repo task, inside the primary worktree
 RES_MAX_TOTAL = 300 * 1024 * 1024    # bigger resources are linked, not copied
 RES_MAX_FILE = 100 * 1024 * 1024
 RES_SKIP_DIRS = {".git", "node_modules", "__pycache__", ".venv", "venv", ".mypy_cache", ".pytest_cache"}
@@ -194,6 +195,63 @@ def _none_to_empty(v: str | None) -> str:
     return "" if v.lower() in ("", "none", "n/a", "no", "-", "null") else v
 
 
+def _worktrees(top: str) -> dict[str, str]:
+    """Checked-out worktrees of the repo: path -> branch."""
+    out, path = {}, None
+    for line in git(top, "worktree", "list", "--porcelain", check=False).splitlines():
+        if line.startswith("worktree "):
+            path = line[9:]
+        elif line.startswith("branch ") and path:
+            out[path] = line[7:].removeprefix("refs/heads/")
+    return out
+
+
+def normalize_review_target(top: str, raw: str) -> tuple[str, str | None]:
+    """What the human or the lead wrote ("feat/x (worktree ~/…, with its uncommitted files)") -> (target, worktree path).
+    The target is an MR URL, !number or branch; the path is set when uncommitted work in a worktree must be included."""
+    raw = (raw or "").strip().strip("`*")
+    m = re.search(r"https?://\S+?/merge_requests/\d+", raw) or re.search(r"(?<![\w/])!\d+\b", raw)
+    if m:
+        return m.group(0), None
+    trees = _worktrees(top)
+    for p in re.findall(r"(~?/[^\s,;)'\"`]+)", raw):
+        path = str(Path(p).expanduser()).rstrip("/")
+        if path in trees:
+            return trees[path], path
+        if Path(path).is_dir() and git(path, "rev-parse", "--is-inside-work-tree", check=False) == "true":
+            top_of = git(path, "rev-parse", "--show-toplevel", check=False)
+            if top_of in trees:
+                return trees[top_of], top_of
+    if re.fullmatch(r"\d+", raw):
+        return raw, None
+    for tok in re.split(r"[\s()'\"`,;]+", raw):
+        tok = tok.strip(".:")
+        if not tok:
+            continue
+        b = tok.removeprefix("origin/")
+        for cand in (b, f"origin/{b}"):
+            if git(top, "rev-parse", "--verify", "-q", cand + "^{commit}", check=False):
+                wants_wip = re.search(r"uncommitted|chưa commit|working (copy|tree)|worktree", raw, re.I)
+                path = next((p for p, br in trees.items() if br == b), None) if wants_wip else None
+                return b, path
+    return raw.split()[0] if raw.split() else raw, None
+
+
+def snapshot_worktree(path: str, ref_name: str) -> tuple[str, int]:
+    """Commit object of a worktree's current files (tracked changes and new files, .gitignore respected), made with a
+    temporary index: the worktree, its index, stash and branch are not touched. Returns (commit sha, files changed)."""
+    import tempfile
+    changed = len([x for x in git(path, "status", "--porcelain", "-uall").splitlines() if x.strip()])
+    with tempfile.TemporaryDirectory() as tmp:
+        env = {**clean_env(), "GIT_INDEX_FILE": str(Path(tmp) / "index")}
+        git(path, "read-tree", "HEAD", env=env)
+        git(path, "add", "-A", env=env)
+        tree = git(path, "write-tree", env=env)
+        sha = git(path, "commit-tree", tree, "-p", "HEAD", "-m", f"Brigade snapshot of uncommitted work in {path}", env=env)
+    git(path, "update-ref", ref_name, sha)     # keeps the snapshot from being garbage-collected
+    return sha, changed
+
+
 def resolve_review_target(top: str, target: str, base: str) -> tuple[str, str, str, str, str | None]:
     """MR URL / !123 / 123 / branch → (ref to check out, source branch, target branch, target ref, MR url)."""
     target = target.strip()
@@ -306,12 +364,12 @@ class Run:
     def gate(self) -> str:
         return self.state.get("plan_gate_override") or self.settings.get("plan_gate", "lead")
 
-    def task_text(self) -> str:
+    def task_text(self, with_repos: bool = True) -> str:
         """Original task, plus history and the current follow-up request when there is one."""
         text = self.state["task"]
-        res = self.resources_md()
-        if res:
-            text = text + "\n\n" + res
+        for extra in ((self.repos_md() if with_repos else ""), self.resources_md()):
+            if extra:
+                text = text + "\n\n" + extra
         ups = self.state.get("followups") or []
         if not ups:
             return text
@@ -320,7 +378,10 @@ class Run:
             parts.append(f"### Round {h['iteration']}\n" + (h.get("lead_final") or h.get("impl_report") or "(no summary)")[:4000])
         cur = ups[-1]
         parts.append(f"\n## NEW follow-up request #{cur['iteration']} (this is what you must do now)\n{cur['text']}")
-        parts.append("Work on the existing branch; the previous changes are already committed there.")
+        if self.state.get("new_work_iter") == cur["iteration"]:
+            parts.append("This is new work on a fresh branch; the earlier work stays on its own branch and merge request.")
+        else:
+            parts.append("Work on the existing branch; the previous changes are already committed there.")
         return "\n".join(parts)
 
     def ttype(self) -> str:
@@ -381,8 +442,8 @@ class Run:
         if self.members("reviewer") and self.builds():
             self.state["review_round"] = 1
             return self.go("review")
-        self.event("status", "No review step for this task; going to the merge request")
-        self.go("mr")
+        self.event("status", "No review step for this task; the lead checks the work")
+        self.go("lead_check")
 
     def brief(self) -> str:
         """The lead's team brief + the human's notes: the shared context every role receives."""
@@ -436,10 +497,12 @@ class Run:
         granted = toolsmod.member_tools(self.state.get("tools") or [], m["role"], all_tools=(stage == "access"))
         try:
             agent_env = None
-            if granted:
-                key = self.state.setdefault("agent_key", secrets.token_urlsafe(24))
-                agentproxy.register(key, self.id, {g["id"]: g["params"] for g in self.state.get("tools") or []})
+            if granted:   # one key per member: Brigade only answers for the tools granted to this member
+                key = self.state.setdefault("agent_keys", {}).setdefault(m["id"], secrets.token_urlsafe(24))
+                agentproxy.register(key, self.id, {g["id"]: g["params"] for g in granted}, self.state.get("worktree", ""))
                 agent_env = {"BRIGADE_AGENT_SOCK": str(agentproxy.SOCK), "BRIGADE_AGENT_KEY": key}
+                if m["provider"] == "agy" and toolsmod.needs_brigade_mcp(granted):
+                    self._agy_mcp_config()
             inj = toolsmod.injection(m["provider"], providers[m["provider"]], m["role"], granted,
                                      self.dir / "mcp" / f"{m['id']}.json", agent_env)
             if m["provider"] == "claude":
@@ -527,7 +590,7 @@ class Run:
 
     def _loop(self):
         handlers = {
-            "access": self.do_access, "post_intake": self.do_post_intake, "plan": self.do_plan, "lead_gate": self.do_lead_gate, "plan_revise": self.do_plan_revise,
+            "access": self.do_access, "post_intake": self.do_post_intake, "lead_check": self.do_lead_check, "plan": self.do_plan, "lead_gate": self.do_lead_gate, "plan_revise": self.do_plan_revise,
             "human_plan": self.do_human_plan, "implement": self.do_implement, "review": self.do_review,
             "fix": self.do_fix, "arbitrate": self.do_arbitrate, "research": self.do_research, "tests": self.do_tests, "intake": self.do_intake,
             "staff": self.do_staff, "produce": self.do_produce, "mr": self.do_mr, "lead_final": self.do_lead_final,
@@ -546,8 +609,8 @@ class Run:
             self.wait_credentials(str(exc), exc.tools)
         except Exception as exc:  # unexpected bug: park the run so the human can retry
             self.wait("error", f"Unexpected error in stage '{self.state['stage']}': {exc}", ["retry", "abort"])
-        if self.state.get("agent_key"):
-            agentproxy.unregister(self.state["agent_key"])
+        for key in (self.state.get("agent_keys") or {}).values():
+            agentproxy.unregister(key)
         self.save()
 
     def wait(self, kind: str, message: str, options: list[str], **extra):
@@ -593,6 +656,7 @@ class Run:
             raise RuntimeError("only a cancelled run can be resumed")
         self._join_old_thread()
         self._ensure_worktree()
+        self._ensure_extra_worktrees()
         if note.strip():
             self.state.setdefault("human_notes", []).append({"stage": self.state["stage"], "text": note.strip()})
         self.state.update(status="running", waiting=None)
@@ -601,9 +665,68 @@ class Run:
         self.save()
         self.start()
 
+    PRE_WORK = ("access", "intake", "post_intake", "staff")
+
+    def restaff_info(self, latest: bool = False) -> dict:
+        """What the human needs to re-staff a stopped task."""
+        team = load_team(self.state["team_name"]) if latest else self.team
+        st = self.state.get("staffing") or {}
+        prop = self.state.get("proposal") or {}
+        started = self.state["stage"] not in self.PRE_WORK
+        return {"roster": [{"id": m["id"], "role": m["role"], "provider": m["provider"], "model": m.get("model") or "",
+                            "focus": m.get("focus") or ""} for m in team["members"] if m["role"] != "lead"],
+                "playbook": st.get("playbook") or prop.get("playbook") or "",
+                "staff": st.get("staff") or prop.get("staff") or {},
+                "brief": self.state.get("brief") or prop.get("brief") or "",
+                "playbooks": {k: PLAYBOOKS[k] for k in self._allowed_playbooks()},
+                "playbook_locked": started, "stage": self.state["stage"]}
+
+    def restaff(self, playbook: str, staff: dict, brief: str = "", reload_team: bool = False,
+                resume: bool = False, note: str = ""):
+        """Change who works on a stopped task (and, before the team started, the playbook), then optionally resume."""
+        if self.state["status"] != "cancelled":
+            raise RuntimeError("Stop the task first, then re-staff it")
+        if reload_team:
+            self.state["team"] = load_team(self.state["team_name"])
+        started = self.state["stage"] not in self.PRE_WORK
+        cur_pb = (self.state.get("staffing") or {}).get("playbook") or (self.state.get("proposal") or {}).get("playbook")
+        if started and playbook and cur_pb and playbook != cur_pb:
+            raise RuntimeError(f"The team already started ({self.state['stage']}): the playbook stays {cur_pb}. "
+                               "Change the people only, or start a follow-up / new task for another kind of work.")
+        prop = {**(self.state.get("proposal") or {}), "playbook": playbook or cur_pb or "build",
+                "staff": {k: (v or "").strip() for k, v in (staff or {}).items()}, "edited": True}
+        if brief.strip():
+            prop["brief"] = brief.strip()
+        prop, problem = self._normalize_proposal(prop)
+        if problem:
+            raise RuntimeError(problem)
+        self.state["proposal"] = prop
+        if not started:
+            self.state["stage"] = "staff"          # do_staff prepares the working copy for the (new) playbook
+        else:
+            self.state["staff"] = list(prop["staff"])
+            self.state["assignments"] = {k: v for k, v in prop["staff"].items() if v}
+            if prop.get("brief"):
+                self.state["brief"] = prop["brief"]
+            self.state["staffing"] = {**(self.state.get("staffing") or {}), "staff": prop["staff"], "by": "you",
+                                      "auto_added": prop.get("auto_added", [])}
+            devs = [m["id"] for m in self.members("dev")]
+            plans = self.state.get("plans") or {}
+            if self.state["stage"] in ("plan", "plan_revise", "lead_gate", "human_plan") and any(d not in plans for d in devs):
+                # a new dev joined before a plan was approved: plans are made again by the devs now on the task
+                self.state["plans"] = {d: p for d, p in plans.items() if d in devs}
+                self.state["stage"] = "plan"
+            if devs and self.state.get("chosen_dev") not in devs:
+                self.state["chosen_dev"] = devs[0]
+        self.event("human", "[re-staffed] " + (", ".join(prop["staff"]) or "lead only")
+                   + (f" · added {', '.join(prop['auto_added'])} (the playbook needs them)" if prop.get("auto_added") else ""))
+        self.save()
+        if resume:
+            self.resume(note)
+
     def followup(self, text: str, plan_gate: str = "", reload_team: bool = False, grants: list | None = None,
                  review_staffing: bool | None = None, outputs: list | None = None, output_note: str = "",
-                 resources: list | None = None):
+                 resources: list | None = None, repos: list | None = None):
         """Give the team a new request on the same branch / sessions / MR."""
         if self.state["status"] != "done":
             raise RuntimeError("follow-ups are only possible on a finished run")
@@ -615,7 +738,10 @@ class Run:
                                "so the team does not mix its work with yours.")
         self._join_old_thread()
         self._ensure_worktree()
+        self._ensure_extra_worktrees()
         st = self.state
+        for r in st.get("extra_repos") or []:
+            r["iter_base_sha"] = git(r["worktree"], "rev-parse", "HEAD")
         st.setdefault("history", []).append({
             "iteration": self.iteration(), "approved_plan": st.get("approved_plan"),
             "impl_report": st.get("impl_report"), "lead_final": st.get("lead_final"),
@@ -634,7 +760,9 @@ class Run:
                   fix_reports=[], plan_round=0, review_round=0, extra_review_rounds=0, lead_final=None,
                   test_gate=None, arbitrations=0, arbitration=None, mr_facts=None, tester_report=None,
                   fix_mode=False, assignments={}, push_ok=False, brief=None, staff=None, staffing=None,
-                  proposal=None, produce_reports=[], redo_count=0,
+                  proposal=None, produce_reports=[], redo_count=0, lead_checks=0, lead_check=None,
+                  lead_check_history=[], lead_feedback=None, accepted_by_human=False, mr_update_ok=False,
+                  git_ops_count=0,
                   human_notes=[], status="running", waiting=None, expiry_ack=False, access=None)
         if grants is not None:
             st["tools"] = grants
@@ -642,6 +770,8 @@ class Run:
             st["review_staffing"] = bool(review_staffing)
         if resources:
             self.add_resources(resources)
+        if repos:
+            self.add_repos(repos)
         st["outputs_wanted"] = [o for o in outputs or [] if o in OUTPUT_KINDS]
         st["output_note"] = (output_note or "").strip()
         st["delivered"] = None
@@ -694,11 +824,28 @@ class Run:
             raise RuntimeError("stop the task before deleting it")
         plan = self.delete_plan()
         top = self.state["repo"]
+        for r in self.state.get("extra_repos") or []:
+            if not self.state.get("worktree_external"):
+                git(r["repo"], "worktree", "remove", "--force", r["worktree"], check=False)
+            git(r["repo"], "worktree", "prune", check=False)
+            sha = git(r["repo"], "rev-parse", "--verify", "-q", f"refs/heads/{r['branch']}", check=False)
+            unique = int(git(r["repo"], "rev-list", "--count", sha, "--not", "--remotes", check=False) or 0) if sha else 0
+            if sha and unique == 0 and not self.state.get("worktree_external"):
+                git(r["repo"], "branch", "-D", r["branch"], check=False)
+            elif sha:
+                plan.setdefault("keep_branches", []).append(f"{r['name']}:{r['branch']}")
+            for b in git(r["repo"], "for-each-ref", "--format=%(refname:short)",
+                         f"refs/heads/brigade-backup/{self.id}-*", check=False).split():
+                git(r["repo"], "branch", "-D", b, check=False)
         if plan["worktree"]:
             git(top, "worktree", "remove", "--force", plan["worktree"], check=False)
         git(top, "worktree", "prune", check=False)
         for b in plan["delete_branches"]:
             git(top, "branch", "-D", b, check=False)
+        for b in git(top, "for-each-ref", "--format=%(refname:short)", f"refs/heads/brigade-backup/{self.id}-*",
+                     check=False).split():
+            git(top, "branch", "-D", b, check=False)   # backups made before the lead's git operations
+        git(top, "update-ref", "-d", f"refs/brigade/snapshots/{self.id}", check=False)
         shutil.rmtree(self.dir, ignore_errors=True)
         return plan
 
@@ -737,6 +884,17 @@ class Run:
                 self.go("staff")
             elif action == "revise":
                 self.go("intake")
+        elif kind == "repo_request":
+            if action == "add_repos":
+                items = [x for x in (data or {}).get("repos") or [] if str(x.get("path") or "").strip()]
+                added = self.add_repos(items)
+                asked = {r["ref"] for r in w.get("requests") or []}
+                self.state.setdefault("repos_declined", []).extend(sorted(asked - {str(x.get("ref")) for x in items}))
+                self.event("status", "Repos added: " + (", ".join(added) or "none"))
+            else:
+                self.state.setdefault("repos_declined", []).extend(r["ref"] for r in w.get("requests") or [])
+            self.state["repo_requests_done"] = True
+            self.go("post_intake")
         elif kind == "tool_request":
             if action == "grant_tools":
                 new = toolsmod.normalize_grants((data or {}).get("tools") or [])
@@ -755,6 +913,29 @@ class Run:
                 self.state.setdefault("tools_declined", []).extend(t["id"] for t in w.get("requests") or [])
                 self.state["tool_requests_done"] = True
                 self.go("post_intake")
+        elif kind == "lead_check_human":
+            if action == "answer":
+                if text:
+                    self.state.setdefault("human_notes", []).append({"stage": "lead_check", "text": text})
+                self.go("lead_check")
+            elif action == "send_to_dev":
+                self.state["lead_feedback"] = text or (self.state.get("lead_check") or {}).get("text", "")
+                self.go("fix")
+            elif action == "accept_anyway":
+                self.state["accepted_by_human"] = True
+                self.event("status", "You accepted the work as it is")
+                self.go("mr")
+        elif kind == "base_choice":
+            if action == "use_lead_base":
+                self.state["base_override_ok"] = True
+            elif action == "keep_my_base":
+                self.state["proposal"] = {**(self.state.get("proposal") or {}), "base": ""}
+            self.go("staff")
+        elif kind == "mr_update_confirm":
+            if action == "confirm_update":
+                self.state["mr_update_ok"] = True
+            elif action == "skip_push":
+                self.state["push_skipped"] = True
         elif kind == "team_problem" and action == "reload_retry":
             self.state["team"] = load_team(self.state["team_name"])
             self.event("status", "Reloaded the team from the Team page")
@@ -770,7 +951,7 @@ class Run:
                 self.go("plan_revise")
         elif kind == "review_exhausted":
             if action == "approve_anyway":
-                self.go("mr")
+                self.go("lead_check")
             elif action == "more_round":
                 self.state["extra_review_rounds"] = self.state.get("extra_review_rounds", 0) + 1
                 self.go("fix")
@@ -791,6 +972,8 @@ class Run:
             self.event("status", "You allowed one commit without pre-commit hooks (--no-verify)")
         elif kind == "error" and action == "retry":
             pass  # same stage again
+        elif kind == "no_changes" and action == "ask_lead":
+            self.go("lead_check")
         elif kind == "lead_final_done":
             pass
         self.state["waiting"] = None
@@ -825,10 +1008,12 @@ class Run:
             forced = (f"\nThe human fixed the playbook for this task: **{self.state.get('forced_type')}**"
                       + (" (or **fix** if they now want the review findings fixed)" if "fix" in allowed else "") + ".")
         r = self.call("intake", lead, render("intake", member_id=lead["id"], rules=self.rules(lead), title=self.state["title"],
-                                             task=self.task_text(), human_notes=self.human_notes(), roster=roster,
+                                             task=self.task_text(False), human_notes=self.human_notes(), roster=roster,
+                                             repos=self._repos_intake_md(),
                                              playbooks=books, forced=forced, conventions=self._conventions(),
                                              mr_context=self._mr_context(), outputs=self.outputs_md(),
-                                             tools=self._tools_md(), language=self.lang()))
+                                             tools=self._tools_md(), base_branch=self.state["base_branch"],
+                                             language=self.lang()))
         if self.state["status"] != "running":
             return
         self._revert_readonly("The lead")
@@ -849,15 +1034,19 @@ class Run:
         prop = {"playbook": (parse_block(text, "PLAYBOOK") or "").strip().lower().split(" ")[0].strip("*`."),
                 "target": _none_to_empty((parse_block(text, "TARGET") or "").split("\n")[0].strip("`* ")),
                 "branch": _none_to_empty((parse_block(text, "BRANCH") or "").split("\n")[0].strip("`* ")),
+                "base": _none_to_empty((parse_block(text, "BASE") or "").split("\n")[0].strip("`* ")),
+                "new_branch": (parse_block(text, "NEW_BRANCH") or "").strip().lower().startswith("yes"),
                 "mr_title": _none_to_empty((parse_block(text, "MR_TITLE") or "").split("\n")[0].strip("`* ")), "why": _none_to_empty(parse_block(text, "WHY")),
                 "brief": _none_to_empty(parse_block(text, "BRIEF")), "research": _none_to_empty(parse_block(text, "RESEARCH")),
                 "staff": staff, "tools": self._parse_tool_requests(parse_block(text, "TOOLS") or "", team),
+                "repos": self._parse_repo_requests(parse_block(text, "REPOS") or ""),
                 "note": text}
         prop, problem = self._normalize_proposal(prop)
         self.state["proposal"] = prop
         if problem:
             return self.wait("team_problem", problem, ["reload_retry", "abort"])
         self.state["tool_requests_done"] = False
+        self.state["repo_requests_done"] = False
         self.do_post_intake()
 
     # ---- tools the lead asks for ------------------------------------------
@@ -875,15 +1064,17 @@ class Run:
         return "\n".join(lines)
 
     def _parse_tool_requests(self, block: str, team: list[dict]) -> list[dict]:
-        """'- athena: res-1, dev — why' → [{id, roles, why}] for tools that are not yet granted to those roles."""
+        """'- aws: res-1, dev — why' → [{id, roles, why}] for tools that are not yet granted to those roles."""
         cat = toolsmod.catalog()
         by_id = {m["id"]: m["role"] for m in team} | {self.members("lead")[0]["id"]: "lead"}
-        granted = {g["id"]: set(g["roles"]) for g in self.state.get("tools") or []}
+        granted = {toolsmod.canonical_grant(g)["id"]: set(g["roles"]) for g in self.state.get("tools") or []}
         out = []
         for line in block.splitlines():
             mm = re.match(r"\s*[-*]\s*`?([\w.-]+)`?\s*:\s*(.*)", line)
             if not mm or mm.group(1) not in cat:
                 continue
+            alias = cat[mm.group(1)].get("alias_of")
+            tid = alias or mm.group(1)
             who, why = (re.split(r"\s+(?:—|–|-)\s+", mm.group(2), maxsplit=1) + [""])[:2]
             roles = set()
             for tok in re.split(r"[,\s]+", who.strip("`* ")):
@@ -892,25 +1083,63 @@ class Run:
                     roles.add(by_id[tok])
                 elif tok.rstrip("s") in toolsmod.ROLES:
                     roles.add(tok.rstrip("s"))
-            roles = roles or set(toolsmod.default_roles(cat[mm.group(1)]))
-            missing = roles - granted.get(mm.group(1), set())
+            roles = roles or set(toolsmod.default_roles(cat[tid]))
+            missing = roles - granted.get(tid, set())
             if missing:
-                out.append({"id": mm.group(1), "roles": sorted(granted.get(mm.group(1), set()) | roles),
-                            "new_roles": sorted(missing), "why": _none_to_empty(why.strip())})
+                out.append({"id": tid, "roles": sorted(granted.get(tid, set()) | roles),
+                            "new_roles": sorted(missing), "why": _none_to_empty(why.strip()),
+                            **({"params": dict(cat[mm.group(1)]["params_forced"])} if alias else {})})
+        return out
+
+    def _find_repo(self, ref: str) -> str:
+        """A path, or a repo name the lead knows from the request: look next to the primary repo."""
+        ref = ref.strip().strip("`*")
+        p = Path(ref).expanduser()
+        if p.is_absolute() or ref.startswith(("~", ".")):
+            return str(p) if p.is_dir() else ""
+        here = Path(self.state["repo"]).parent
+        for d in (here / ref, here.parent / ref, *(here.parent.glob(f"*/{ref}"))):
+            if d.is_dir() and (d / ".git").exists():
+                return str(d)
+        return ""
+
+    def _parse_repo_requests(self, block: str) -> list[dict]:
+        """'- repo-b (base develop) — why' → [{ref, path, base, why}] for repos not yet in the task."""
+        have = {self.state["repo"]} | {r["repo"] for r in self.state.get("extra_repos") or []}
+        out = []
+        for line in block.splitlines():
+            m = re.match(r"\s*[-*]\s*`?([^\s`]+)`?\s*(.*)$", line)
+            if not m or m.group(1).lower() in ("none", "n/a"):
+                continue
+            rest = m.group(2)
+            base = (re.search(r"base[:= ]\s*`?([\w./-]+)`?", rest) or [None, ""])[1]
+            take = (re.search(r"branch[:= ]\s*`?([\w./-]+)`?", rest) or [None, ""])[1]
+            why = (re.split(r"\s+(?:—|–|-)\s+", rest, maxsplit=1) + [""])[1].strip()
+            path = self._find_repo(m.group(1))
+            top = git(path, "rev-parse", "--show-toplevel", check=False) if path else ""
+            if top and top in have:
+                continue
+            out.append({"ref": m.group(1), "path": top or path, "base": base, "branch": take, "why": why})
         return out
 
     def _tool_defaults(self, tid: str) -> dict:
         """Params for a tool the lead asks for: this task's grant, else the team's default tools, else the catalog."""
         for g in (self.state.get("tools") or []) + list(self.settings.get("tools") or []):
+            g = toolsmod.canonical_grant(g)
             if g.get("id") == tid:
                 return dict(g.get("params") or {})
         return {}
 
     def do_post_intake(self):
         prop = self.state.get("proposal") or {}
+        rasks = [r for r in prop.get("repos") or [] if r["ref"] not in (self.state.get("repos_declined") or [])]
+        if rasks and not self.state.get("repo_requests_done"):
+            return self.wait("repo_request", "The lead says this task also needs changes in other repositories. "
+                             "Add them (each gets its own worktree, branch and merge request), or continue without.",
+                             ["add_repos", "skip_repos", "abort"], requests=rasks)
         declined = set(self.state.get("tools_declined") or [])
-        team = {m["id"]: m["role"] for m in self.team["members"]}
-        working = {"lead"} | {team[k] for k in prop.get("staff") or {} if k in team}
+        role_of = {m["id"]: m["role"] for m in self.team["members"]}
+        working = {"lead"} | {role_of[k] for k in prop.get("staff") or {} if k in role_of}
         asks = []
         for t in prop.get("tools") or []:
             need = [r for r in t.get("new_roles") or t["roles"] if r in working]
@@ -920,15 +1149,15 @@ class Run:
             cat = toolsmod.catalog()
             for t in asks:
                 t["label"] = cat[t["id"]].get("label", t["id"])
-                t["params"] = self._tool_defaults(t["id"])   # the UI adds catalog defaults and your last-used values
+                t["params"] = {**self._tool_defaults(t["id"]), **(t.get("params") or {})}   # the UI adds catalog defaults
             return self.wait("tool_request", "The lead asks for tools for this task. Grant them, or continue without.",
                              ["grant_tools", "skip_tools", "abort"], requests=asks)
         if self.state.get("review_staffing"):
             return self.wait("staffing", "The lead proposes how to staff this task. Approve it, edit it, or send it back.",
                              ["approve", "edit", "revise", "abort"], proposal=prop,
                              roster=[{"id": m["id"], "role": m["role"], "provider": m["provider"], "model": m.get("model") or "",
-                                      "focus": m.get("focus") or ""} for m in team],
-                             playbooks={k: PLAYBOOKS[k] for k in allowed})
+                                      "focus": m.get("focus") or ""} for m in self.team["members"] if m["role"] != "lead"],
+                             playbooks={k: PLAYBOOKS[k] for k in self._allowed_playbooks()})
         self.go("staff")
 
     def _allowed_playbooks(self) -> list[str]:
@@ -990,7 +1219,16 @@ class Run:
             self._start_fix_mode()
         elif pb in ("build", "quickfix"):
             self._ensure_build_branch()
-            self._name_branch(prop.get("branch", ""))
+            bases, brs = self._spec_map(prop.get("base", "")), self._spec_map(prop.get("branch", ""))
+            if prop.get("new_branch") and any(self._commits_in(c) or c.get("mr_url") for _, c in self._repos()):
+                if self._start_new_work(bases) == "error":
+                    return
+            elif self._apply_bases(bases) == "wait":
+                return
+            blocked = self._takeover_blockers(brs)
+            if blocked:
+                return self.wait("error", blocked, ["retry", "abort"])
+            self._name_branches(brs)
             if prop.get("mr_title") and not self.state.get("mr_url"):
                 self.state["mr_title"] = prop["mr_title"]
             self.state["task_type"] = pb
@@ -1044,9 +1282,26 @@ class Run:
         return ("## Merge requests mentioned in the request (read from GitLab by the orchestrator; you do not need "
                 "GitLab access yourself)\n" + "\n\n".join(blocks))
 
+    def _repos_intake_md(self) -> str:
+        """What the lead needs to set BASE/BRANCH for every repository of the task."""
+        lines = []
+        for i, (name, c) in enumerate(self._repos()):
+            where = "the working directory" if i == 0 else f"`{REPOS_DIR}/{name}/`"
+            temp = c["branch"].startswith(("brigade/", "outsource/"))
+            n = self._commits_in(c) if Path(c["worktree"]).exists() else 0
+            lines.append(f"- `{name}` ({where}; {c['repo']}): branch `{c['branch']}`"
+                         + (" (temporary name, you name it)" if temp and not c.get("mr_url") else "")
+                         + f", base `{c['base_branch']}`, {n} commit(s) of this task"
+                         + (f", merge request {c['mr_url']}" if c.get("mr_url") else ", no merge request yet"))
+        return "\n".join(lines)
+
     def _conventions(self) -> str:
+        if not self.multi():
+            return self._conventions_of(self.state["repo"], self.state["base_sha"])
+        return "\n\n".join(f"### {n}\n" + self._conventions_of(c["repo"], c["base_sha"]) for n, c in self._repos())
+
+    def _conventions_of(self, top: str, base_sha: str) -> str:
         """Recent branch names and commit titles of the repo, so the lead can follow its naming style."""
-        top = self.state["repo"]
         refs = git(top, "for-each-ref", "--sort=-committerdate", "--count=80", "--format=%(refname:short)",
                    "refs/remotes", "refs/heads", check=False).splitlines()
         seen, names = set(), []
@@ -1056,28 +1311,106 @@ class Run:
                 continue
             seen.add(n)
             names.append(n)
-        titles = git(top, "log", "-15", "--no-merges", "--format=%s", self.state["base_sha"], check=False)
+        titles = git(top, "log", "-15", "--no-merges", "--format=%s", base_sha, check=False)
         return ("Branches (newest first): " + ", ".join(names[:25]) + "\n\nRecent commit titles:\n"
                 + "\n".join(f"- {t}" for t in titles.splitlines()))
 
     def _name_branch(self, wanted: str):
-        """Rename the task's working branch to the lead's convention-following name (only before it is pushed)."""
-        wt, top = Path(self.state["worktree"]), self.state["repo"]
-        cur = git(wt, "rev-parse", "--abbrev-ref", "HEAD")
-        if not wanted or self.state.get("mr_url") or cur != self._own_branch() or self.state.get("branch_named"):
-            return
-        wanted = re.sub(r"[^\w./-]+", "-", wanted.strip()).strip("-/.").lower()
-        name, i = wanted, 2
-        exists = lambda b: any(subprocess.run(["git", "rev-parse", "--verify", "-q", ref], cwd=top, capture_output=True)
-                               .returncode == 0 for ref in (f"refs/heads/{b}", f"refs/remotes/origin/{b}"))
-        while exists(name):
-            name, i = f"{wanted}-{i}", i + 1
-        if subprocess.run(["git", "check-ref-format", "--branch", name], cwd=top, capture_output=True).returncode != 0:
-            self.event("status", f"Lead's branch name {wanted!r} is not valid; keeping {cur}")
-            return
-        git(wt, "branch", "-m", name)
-        self.state.update(branch=name, own_branch=name, branch_named=True)
-        self.event("status", f"Branch named {name} (from the lead, following the repo's convention)")
+        """Fallback naming (no lead intake): every repo of the task gets the same convention-style name."""
+        self._name_branches({"*": (wanted, False)})
+
+    def _spec_map(self, spec: str) -> dict:
+        """'feat/x' → {'*': ('feat/x', False)}; 'repo-a=feat/a (existing), repo-b=develop' → per repo.
+        A value marked '(existing)' names a branch that already exists and should be taken over."""
+        out = {}
+        for part in re.split(r"[,;\n]", spec or ""):
+            part = part.strip().strip("`* ")
+            if not part:
+                continue
+            key, val = ("*", part)
+            m = re.match(r"([^=\s]+)\s*=\s*(.+)$", part)
+            if m:
+                key, val = Path(m.group(1).strip("`* ").rstrip("/")).name, m.group(2)
+            existing = bool(re.search(r"\((?:existing|take over|taken over)\)", val, re.I))
+            val = re.sub(r"\s*\(.*?\)\s*", " ", val).strip().strip("`* ").split(" ")[0] if val.strip() else ""
+            if val and val.lower() not in ("none", "default", "n/a"):
+                out[key] = (val, existing)
+        return out
+
+    def _pick(self, spec: dict, name: str):
+        return spec.get(name) or spec.get("*")
+
+    def _branch_exists(self, top: str, branch: str) -> bool:
+        remote = (self.settings.get("mr") or {}).get("remote", "origin")
+        return bool(git(top, "rev-parse", "--verify", "-q", f"refs/heads/{branch}", check=False)
+                    or git(top, "rev-parse", "--verify", "-q", f"refs/remotes/{remote}/{branch}", check=False))
+
+    def _takes_over(self, ctx: dict, wanted: tuple | None) -> bool:
+        """Take over an existing branch only when the lead marked it (existing) or the human named it in the request,
+        never because a new name happens to collide with someone else's branch."""
+        if not wanted:
+            return False
+        branch, marked = wanted
+        if not (marked or re.search(rf"(?<![\w/.-]){re.escape(branch)}(?![\w/.-])", self.task_text())):
+            return False
+        return (branch != ctx["branch"] and not ctx.get("mr_url") and not self._commits_in(ctx)
+                and self._branch_exists(ctx["repo"], branch))
+
+    def _takeover_blockers(self, brs: dict) -> str:
+        """Branches to take over that are checked out somewhere else (e.g. a worktree made by hand)."""
+        out = []
+        for name, ctx in self._repos():
+            want = self._pick(brs, name)
+            if self._takes_over(ctx, want):
+                holder = next((p for p, b in _worktrees(ctx["repo"]).items()
+                               if b == want[0] and Path(p).resolve() != Path(ctx["worktree"]).resolve()), None)
+                if holder:
+                    out.append(f"- `{name}`: branch `{want[0]}` is checked out in `{holder}`. "
+                               f"Remove that worktree (`git -C {ctx['repo']} worktree remove {holder}`).")
+        return ("The lead wants to continue on existing branches, but they are checked out elsewhere:\n"
+                + "\n".join(out) + "\nThen Retry.") if out else ""
+
+    def _name_branches(self, brs: dict):
+        """Name (or take over) each repo's branch as the lead said. Only temporary, unpushed task branches are touched."""
+        remote = (self.settings.get("mr") or {}).get("remote", "origin")
+        cur0 = self.state["branch"]
+        primary_named = None if cur0.startswith(("brigade/", "outsource/")) else cur0
+        for name, ctx in self._repos():
+            want = self._pick(brs, name) or ((primary_named, False) if primary_named and ctx is not self.state else None)
+            if not want:
+                continue
+            wt, top = Path(ctx["worktree"]), ctx["repo"]
+            cur = git(wt, "rev-parse", "--abbrev-ref", "HEAD", check=False)
+            if self._takes_over(ctx, want):
+                b = want[0]
+                if git(top, "rev-parse", "--verify", "-q", f"refs/heads/{b}", check=False):
+                    git(wt, "checkout", "-q", b)
+                else:
+                    git(wt, "checkout", "-q", "-b", b, "--track", f"{remote}/{b}")
+                if cur.startswith(("brigade/", "outsource/")) and cur != b:
+                    git(top, "branch", "-D", cur, check=False)
+                base_ref = f"{remote}/{ctx['base_branch']}" if git(top, "rev-parse", "--verify", "-q",
+                                                                    f"{remote}/{ctx['base_branch']}", check=False) else ctx["base_sha"]
+                start = git(wt, "merge-base", base_ref, "HEAD", check=False) or ctx["base_sha"]
+                n = int(git(wt, "rev-list", "--count", f"{start}..HEAD", check=False) or 0)
+                ctx.update(branch=b, own_branch=b, branch_named=True, base_sha=start, iter_base_sha=start)
+                self.event("status", f"{name}: continuing on existing branch {b} ({n} commit(s) on top of {ctx['base_branch']})")
+                primary_named = b if ctx is self.state else (primary_named or b)
+                continue
+            if ctx.get("mr_url") or ctx.get("branch_named") or not cur.startswith(("brigade/", "outsource/")) \
+                    or cur != ctx.get("own_branch", cur):
+                continue
+            wanted = re.sub(r"[^\w./-]+", "-", want[0].strip()).strip("-/.").lower()
+            nm, i = wanted, 2
+            while self._branch_exists(top, nm):
+                nm, i = f"{wanted}-{i}", i + 1
+            if subprocess.run(["git", "check-ref-format", "--branch", nm], cwd=top, capture_output=True).returncode != 0:
+                self.event("status", f"{name}: the lead's branch name {wanted!r} is not valid; keeping {cur}")
+                continue
+            git(wt, "branch", "-m", nm)
+            ctx.update(branch=nm, own_branch=nm, branch_named=True)
+            primary_named = nm if ctx is self.state else (primary_named or nm)
+            self.event("status", f"{name}: branch named {nm} (from the lead, following the repo's convention)")
 
     def _commits_since_base(self) -> int:
         wt = Path(self.state["worktree"])
@@ -1092,17 +1425,164 @@ class Run:
             if self._commits_since_base():
                 return None   # review the team's own branch
             return "Which merge request or branch should be reviewed? Paste the MR link, !number or branch name."
+        raw = target
+        target, wip_path = normalize_review_target(top, raw)
         try:
             ref, src, tgt, base_ref, mr_url = resolve_review_target(top, target, "")
         except Exception as exc:
-            return f"I could not find what to review ({exc}). Paste the MR link, !number or branch name."
+            return (f"I could not find what to review ({exc}). Paste the MR link, !number, branch name, or the path of "
+                    "a worktree (to include its uncommitted changes).")
+        snap = None
+        if wip_path:
+            if git(wip_path, "status", "--porcelain", check=False):
+                sha, n = snapshot_worktree(wip_path, f"refs/brigade/snapshots/{self.id}")
+                snap = {"path": wip_path, "files": n, "commit": sha, "branch_ref": ref}
+                ref = sha
+            else:
+                self.event("status", f"{wip_path} has no uncommitted changes; reviewing the branch as committed")
+        else:
+            dirty = next((p for p, b in _worktrees(top).items() if b == src and p != str(wt)
+                          and git(p, "status", "--porcelain", check=False)), None)
+            if dirty:
+                self.event("status", f"Note: {src} has uncommitted changes in {dirty}; they are not reviewed. "
+                                     "Give that worktree path as the target to include them.")
         git(wt, "checkout", "-q", "--detach", ref)
         git(top, "branch", "-D", self._own_branch(), check=False)
         base_sha = git(top, "merge-base", base_ref, ref)
         self.state.update(review_ref=ref, branch=src, base_branch=tgt, base_sha=base_sha, iter_base_sha=base_sha,
-                          mr_url=mr_url or self.state.get("mr_url"), review_target=target)
-        self.event("status", f"Reviewing {src} → {tgt}" + (f" ({mr_url})" if mr_url else ""))
+                          mr_url=mr_url or self.state.get("mr_url"), review_target=target, review_snapshot=snap)
+        self.event("status", f"Reviewing {src} → {tgt}" + (f" ({mr_url})" if mr_url else "")
+                   + (f", including {snap['files']} uncommitted file(s) from {snap['path']} (snapshot {snap['commit'][:10]})"
+                      if snap else ""))
         return None
+
+    # ---- several repositories in one task -----------------------------------------
+    # The primary repo's fields live at the top of the state (as before); each extra repo has the same fields in
+    # state["extra_repos"]. Extra worktrees sit inside the primary worktree (.brigade-repos/<name>, git-excluded), so
+    # every CLI and sandbox reaches them from its working directory.
+
+    def primary_name(self) -> str:
+        return Path(self.state["repo"]).name
+
+    def _repos(self) -> list[tuple[str, dict]]:
+        return [(self.primary_name(), self.state)] + [(r["name"], r) for r in self.state.get("extra_repos") or []]
+
+    def multi(self) -> bool:
+        return bool(self.state.get("extra_repos"))
+
+    def add_repos(self, items: list) -> list[str]:
+        """Add repositories to this task: each gets its own worktree and branch inside the task's workspace."""
+        added = []
+        primary_top = self.state["repo"]
+        have = {r["repo"] for r in self.state.get("extra_repos") or []}
+        for it in items or []:
+            it = {"path": it} if isinstance(it, str) else dict(it)
+            raw = str(it.get("path") or "").strip()
+            if not raw:
+                continue
+            path = Path(raw).expanduser()
+            top = git(path, "rev-parse", "--show-toplevel", check=False) if path.is_dir() else ""
+            if not top:
+                raise RuntimeError(f"{raw} is not a git repository")
+            if top == primary_top or top in have:
+                continue
+            names = {n for n, _ in self._repos()}
+            name, i = Path(top).name, 2
+            while name in names:
+                name, i = f"{Path(top).name}-{i}", i + 1
+            remote = (self.settings.get("mr") or {}).get("remote", "origin")
+            base = str(it.get("base") or "").strip()
+            if not base:
+                base = git(top, "rev-parse", "--abbrev-ref", "HEAD", check=False)
+                if base in ("", "HEAD"):
+                    head = git(top, "symbolic-ref", "-q", "--short", f"refs/remotes/{remote}/HEAD", check=False)
+                    base = head.split("/", 1)[1] if "/" in head else "main"
+            sh(Path(top), ["git", "fetch", "-q", remote, base])
+            base_sha = git(top, "rev-parse", "--verify", "-q", base, check=False) or \
+                git(top, "rev-parse", "--verify", "-q", f"{remote}/{base}", check=False)
+            if not base_sha:
+                raise RuntimeError(f"{name}: base branch {base!r} not found locally or on {remote}")
+            self._git_exclude(REPOS_DIR)
+            wt = Path(self.state["worktree"]) / REPOS_DIR / name
+            wt.parent.mkdir(exist_ok=True)
+            take = str(it.get("branch") or "").strip("`* ")
+            if take and (git(top, "rev-parse", "--verify", "-q", f"refs/heads/{take}", check=False)
+                         or git(top, "rev-parse", "--verify", "-q", f"{remote}/{take}", check=False)):
+                holder = next((p for p, b in _worktrees(top).items() if b == take), None)
+                if holder:
+                    raise RuntimeError(f"{name}: branch {take} is checked out in {holder}. Remove that worktree "
+                                       f"(git worktree remove {holder}) so this task can take the branch over.")
+                if git(top, "rev-parse", "--verify", "-q", f"refs/heads/{take}", check=False):
+                    git(top, "worktree", "add", "-q", str(wt), take)
+                else:
+                    git(top, "worktree", "add", "-q", "-b", take, str(wt), f"{remote}/{take}")
+                branch = take
+                base_sha = git(wt, "merge-base", base_sha, "HEAD")
+                self.event("status", f"{name}: took over existing branch {take}")
+            else:
+                want = take or (self.state["branch"] if not self.state["branch"].startswith(("brigade/", "outsource/"))
+                                and self.state.get("branch_named") else f"brigade/{self.id}")
+                branch, i = want, 2
+                while git(top, "rev-parse", "--verify", "-q", f"refs/heads/{branch}", check=False):
+                    branch, i = f"{want}-{i}", i + 1
+                git(top, "worktree", "add", "-q", "-b", branch, str(wt), base_sha)
+            self.state.setdefault("extra_repos", []).append({
+                "name": name, "repo": top, "worktree": str(wt), "branch": branch, "own_branch": branch,
+                "base_branch": base, "base_sha": base_sha, "iter_base_sha": base_sha, "mr_url": None,
+                "mr_created": False, "why": str(it.get("why") or "")})
+            have.add(top)
+            added.append(name)
+            self.event("status", f"Added repo {name} ({top}) on branch {branch} from {base}")
+        if added:
+            self.save()
+        return added
+
+    def repos_md(self) -> str:
+        if not self.multi():
+            return ""
+        lines = ["## Repositories in this task",
+                 f"- `{self.primary_name()}`: your working directory, branch `{self.state['branch']}`, "
+                 f"base `{self.state['base_branch']}`"]
+        for r in self.state["extra_repos"]:
+            lines.append(f"- `{r['name']}`: at `{REPOS_DIR}/{r['name']}/` (a separate git repository; real repo "
+                         f"{r['repo']}), branch `{r['branch']}`, base `{r['base_branch']}`"
+                         + (f". Why: {r['why']}" if r.get("why") else ""))
+        lines.append("Change each repository only where the task needs it. Run git and tests inside the repository you "
+                     "changed (`cd` into it); each one gets its own commits and, at the end, its own merge request.")
+        return "\n".join(lines)
+
+    def _ensure_extra_worktrees(self):
+        for r in self.state.get("extra_repos") or []:
+            wt = Path(r["worktree"])
+            if not wt.exists():
+                git(r["repo"], "worktree", "prune", check=False)
+                wt.parent.mkdir(parents=True, exist_ok=True)
+                git(r["repo"], "worktree", "add", "-q", str(wt), r["branch"])
+
+    def _repair_extra_worktrees(self):
+        """After the primary worktree moved, point each extra repo at its worktree's new place."""
+        base = Path(self.state["worktree"]) / REPOS_DIR
+        for r in self.state.get("extra_repos") or []:
+            new = base / r["name"]
+            if str(new) != r["worktree"] and new.exists():
+                git(r["repo"], "worktree", "repair", str(new), check=False)
+                r["worktree"] = str(new)
+
+    def _commits_in(self, ctx: dict) -> int:
+        return int(git(Path(ctx["worktree"]), "rev-list", "--count", f"{ctx['base_sha']}..HEAD", check=False) or 0)
+
+    def _ctx(self, name: str) -> dict | None:
+        name = (name or "").strip().lstrip("@")
+        return next((c for n, c in self._repos() if n == name), None)
+
+    def _snapshot_note(self) -> str:
+        sn = self.state.get("review_snapshot")
+        if not sn:
+            return ""
+        return (f"\n\n## What you review\nBranch `{self.state['branch']}` **plus {sn['files']} uncommitted file(s)** from the "
+                f"author's worktree `{sn['path']}`, as a snapshot (commit {sn['commit'][:10]}, not pushed anywhere). "
+                f"The committed part ends at `{sn['branch_ref']}`; `git diff {sn['branch_ref']} HEAD` shows only the "
+                "uncommitted part. Say which findings are in uncommitted files.")
 
     def _ensure_build_branch(self):
         wt = Path(self.state["worktree"])
@@ -1110,6 +1590,85 @@ class Run:
             git(wt, "checkout", "-q", "-B", self._own_branch())
             self.state["branch"] = self._own_branch()
             self.event("status", f"Working on branch {self._own_branch()}")
+
+    def _start_new_work(self, bases: dict):
+        """A follow-up that is separate work (another ticket / MR): every repo of the task moves to a fresh branch
+        from its base. The previous branches and MRs stay as they are and are listed in the task's history.
+        Naming or taking over existing branches happens next, in _name_branches."""
+        remote = (self.settings.get("mr") or {}).get("remote", "origin")
+        dirty = [n for n, c in self._repos() if git(Path(c["worktree"]), "status", "--porcelain", check=False)]
+        if dirty:
+            self.wait("error", f"Uncommitted changes in {', '.join(dirty)}; cannot start new work on a new branch.",
+                      ["retry", "abort"])
+            return "error"
+        plan = []
+        for name, ctx in self._repos():
+            want = self._pick(bases, name)
+            base = (want[0] if want else ctx["base_branch"]).removeprefix(f"{remote}/")
+            wt = Path(ctx["worktree"])
+            sh(wt, ["git", "fetch", "-q", remote, base], env=self.env())
+            ref = f"{remote}/{base}" if git(wt, "rev-parse", "--verify", "-q", f"{remote}/{base}", check=False) else base
+            tip = git(wt, "rev-parse", "--verify", "-q", ref, check=False)
+            if not tip:
+                self.wait("error", f"{name}: the lead's base {base!r} does not exist here or on {remote}.", ["retry", "abort"])
+                return "error"
+            plan.append((name, ctx, base, tip))
+        old = {k: self.state.get(k) for k in ("branch", "base_branch", "base_sha", "mr_url", "mr_created", "mr_target",
+                                                "mr_title")}
+        old["until_iteration"] = self.iteration() - 1
+        old["extra_repos"] = [{k: r.get(k) for k in ("name", "repo", "branch", "base_branch", "mr_url")}
+                              for r in self.state.get("extra_repos") or []]
+        self.state.setdefault("work_items", []).append(old)
+        tmp = f"brigade/{self.id}-r{self.iteration()}"
+        for name, ctx, base, tip in plan:
+            prev = ctx["branch"]
+            git(Path(ctx["worktree"]), "checkout", "-q", "-B", tmp, tip)
+            if prev.startswith(("brigade/", "outsource/")) and prev != tmp and not ctx.get("mr_url") and \
+                    not int(git(ctx["repo"], "rev-list", "--count", f"{ctx['base_sha']}..{prev}", check=False) or 0):
+                git(ctx["repo"], "branch", "-D", prev, check=False)   # an unused temporary branch
+            ctx.update(branch=tmp, own_branch=tmp, base_branch=base, base_sha=tip, iter_base_sha=tip, mr_url=None,
+                       mr_created=False, mr_target=base, mr_retarget=False, history_rewritten=False, branch_named=False)
+        self.state.update(mr_title=None, mr_description=None, new_work_iter=self.iteration())
+        self.event("status", "New work in this task: " + ", ".join(f"{n} from {b}" for n, _, b, _ in plan)
+                             + f". The previous work stays on {old['branch']}" + (f" ({old['mr_url']})" if old["mr_url"] else ""))
+        return None
+
+    def _apply_bases(self, bases: dict):
+        for name, ctx in self._repos():
+            want = self._pick(bases, name)
+            if want and self._apply_base(want[0], ctx, name) == "wait":
+                return "wait"
+        return None
+
+    def _apply_base(self, base: str, ctx: dict | None = None, name: str = ""):
+        """Start the work from the branch the lead chose (e.g. a stacked MR's branch); the MR then targets it."""
+        ctx = ctx if ctx is not None else self.state
+        name = name or self.primary_name()
+        primary = ctx is self.state
+        remote = (self.settings.get("mr") or {}).get("remote", "origin")
+        base = (base or "").strip("`* ").removeprefix(f"{remote}/")
+        if not base or base.lower() in ("default", "none", ctx["base_branch"].lower()):
+            return None
+        wt = Path(ctx["worktree"])
+        if self._commits_in(ctx):
+            self.event("status", f"{name}: the lead wants base {base}, but the branch already has commits; "
+                                 "it can move them with a lead check (REBASE_ONTO).")
+            return None
+        if primary and self.state.get("base_explicit") and not self.state.get("base_override_ok"):
+            self.wait("base_choice", f"You chose base `{self.state['base_branch']}`, but the lead reads the request as "
+                      f"starting from `{base}` (the merge request would target it too). Which one?",
+                      ["use_lead_base", "keep_my_base", "abort"], lead_base=base)
+            return "wait"
+        sh(wt, ["git", "fetch", "-q", remote, base], env=self.env())
+        sha = git(wt, "rev-parse", "--verify", "-q", f"{remote}/{base}", check=False) or \
+            git(wt, "rev-parse", "--verify", "-q", base, check=False)
+        if not sha:
+            self.event("error", f"{name}: the lead's base {base} does not exist here or on {remote}; keeping {ctx['base_branch']}")
+            return None
+        git(wt, "reset", "-q", "--hard", sha)
+        ctx.update(base_branch=base, base_sha=sha, iter_base_sha=sha, mr_target=base)
+        self.event("status", f"{name}: base set by the lead: {base} at {sha[:10]} (the MR will target it)")
+        return None
 
     def _detach_if_unused(self):
         """Research/report rounds commit nothing: drop the empty task branch so it does not clutter the repo."""
@@ -1126,15 +1685,29 @@ class Run:
         self._git_exclude(OUT_DIR)
         return out
 
-    def _git_exclude(self, name: str):
+    def _git_exclude(self, name: str, is_dir: bool = True):
         """Keep a Brigade folder out of git (local exclude, never committed, survives git clean)."""
         wt = Path(self.state["worktree"])
         ex = Path(git(wt, "rev-parse", "--git-path", "info/exclude"))
         ex = ex if ex.is_absolute() else wt / ex
         ex.parent.mkdir(parents=True, exist_ok=True)
-        if f"{name}/" not in (ex.read_text() if ex.exists() else ""):
+        entry = f"{name}/" if is_dir else f"/{name}"
+        if entry not in (ex.read_text() if ex.exists() else "").splitlines():
             with ex.open("a") as fh:
-                fh.write(f"\n{name}/\n")
+                fh.write(f"\n{entry}\n")
+
+    def _agy_mcp_config(self):
+        """agy reads MCP servers from <workspace>/.agents/mcp_config.json; Brigade's server goes there for this task.
+        A file the repo already has is never touched (agy members then use the bin/ scripts)."""
+        wt = Path(self.state["worktree"])
+        f = wt / ".agents" / "mcp_config.json"
+        if f.exists() and not self.state.get("agy_mcp_written"):
+            return
+        f.parent.mkdir(exist_ok=True)
+        f.write_text(json.dumps({"mcpServers": {"brigade": toolsmod.brigade_mcp_server({"BRIGADE_AGENT_SOCK": str(agentproxy.SOCK)})}},
+                                indent=2))
+        self._git_exclude(".agents/mcp_config.json", is_dir=False)
+        self.state["agy_mcp_written"] = True
 
     # ---- resources the human attaches (docs, specs, files outside the repo) -----------
     def resources_md(self) -> str:
@@ -1341,6 +1914,7 @@ class Run:
         target.parent.mkdir(parents=True, exist_ok=True)
         git(top, "worktree", "move", self.state["worktree"], str(target))
         self.state.update(worktree=str(target), worktree_external=True)
+        self._repair_extra_worktrees()
         self.event("status", f"Worktree ready for you at {target} (branch {branch})")
         return str(target)
 
@@ -1371,10 +1945,14 @@ class Run:
             return
         for k in w:
             if k == "mr":
-                got[k] = {"ok": bool(self.state.get("mr_url")), "link": self.state.get("mr_url")}
+                got[k] = {"ok": bool(self.state.get("mr_url")), "link": self.state.get("mr_url"),
+                          "extra": [{"repo": r["name"], "link": r.get("mr_url"), "branch": r["branch"]}
+                                    for r in self.state.get("extra_repos") or [] if r.get("mr_url") or self._commits_in(r)]}
             elif k == "worktree":
                 try:
-                    got[k] = {"ok": True, "path": self._expose_worktree(), "branch": self.state.get("branch")}
+                    got[k] = {"ok": True, "path": self._expose_worktree(), "branch": self.state.get("branch"),
+                              "extra": [{"repo": r["name"], "path": r["worktree"], "branch": r["branch"]}
+                                        for r in self.state.get("extra_repos") or []]}
                 except Exception as exc:
                     got[k] = {"ok": False, "detail": str(exc)}
             elif k == "report":
@@ -1420,7 +1998,7 @@ class Run:
         lead = self.members("lead")[0]
         cat = toolsmod.catalog()
         checks = "\n".join(f"- `{g['id']}` ({cat[g['id']].get('label', g['id'])}): "
-                           f"{toolsmod.fill(cat[g['id']].get('agent_check', 'Use the tool once and report.'), g['params'])}"
+                           f"{toolsmod.fill(toolsmod.scoped(cat[g['id']], toolsmod.params_with_defaults(cat[g['id']], g['params'])).get('agent_check', 'Use the tool once and report.'), toolsmod.params_with_defaults(cat[g['id']], g['params']))}"
                            for g in grants)
         r = self.call("access", lead, render("access_check", member_id=lead["id"], title=self.state["title"],
                                              checks=checks, language=self.lang()))
@@ -1535,29 +2113,42 @@ class Run:
                   ["approve", "revise", "abort"], plans=list(self.state["plans"]))
 
     def _autocommit(self, label: str, no_verify: bool = False):
-        wt = Path(self.state["worktree"])
-        if not git(wt, "status", "--porcelain", env=self.env()):
-            return
-        git(wt, "add", "-A", env=self.env())
-        argv = ["git", "commit", "-q", "-m", f"chore: {label} (changes the agent left uncommitted)"]
-        if no_verify:
-            argv.append("--no-verify")
-        code, out = sh(wt, argv, env=self.env())
-        if code != 0:
-            raise CommitError(out[-4000:])
-        self.event("status", f"Auto-committed leftover changes after {label}" + (" (--no-verify)" if no_verify else ""))
+        for name, ctx in self._repos():
+            wt = Path(ctx["worktree"])
+            if not wt.exists() or not git(wt, "status", "--porcelain", env=self.env()):
+                continue
+            git(wt, "add", "-A", env=self.env())
+            argv = ["git", "commit", "-q", "-m", self._conv_message(label, ctx)]
+            if no_verify:
+                argv.append("--no-verify")
+            code, out = sh(wt, argv, env=self.env())
+            if code != 0:
+                raise CommitError((f"[repo {name}] " if self.multi() else "") + out[-4000:])
+            self.event("status", f"Auto-committed leftover changes after {label}" + (f" in {name}" if self.multi() else "")
+                       + (" (--no-verify)" if no_verify else ""))
+
+    def _conv_message(self, label: str, ctx: dict | None = None) -> str:
+        """Message for a commit Brigade makes itself, in the style of the MR title (type(scope): … (TICKET))."""
+        title = (ctx or {}).get("mr_title") or self.state.get("mr_title") or ""
+        m = re.match(r"^(\w+)(\([^)]*\))?!?:\s*(.*?)\s*(\(([A-Z][A-Z0-9]+-\d+)\))?\s*$", title)
+        kind = "test" if "test" in label else (m.group(1) if m else "chore")
+        scope = (m.group(2) or "") if m else ""
+        ticket = f" ({m.group(5)})" if m and m.group(5) else ""
+        what = {"tests by the tester": "add tests"}.get(label, label.replace("implement", "implement the change"))
+        return f"{kind}{scope}: {what}{ticket}"
 
     def _check_history(self, label: str):
-        """Warn when the dev moved the branch away from its base (reset/rebase onto another branch)."""
-        wt = Path(self.state["worktree"])
-        p = subprocess.run(["git", "merge-base", "--is-ancestor", self.state["base_sha"], "HEAD"], cwd=str(wt),
-                           capture_output=True, env=self.env())
-        if p.returncode != 0:
-            mb = git(wt, "merge-base", self.state["base_sha"], "HEAD", check=False)
-            self.event("error", f"After {label}, the branch no longer contains its base {self.state['base_sha'][:10]} "
-                                f"(the agent reset or rebased it). Diffs now start from the merge-base {mb[:10]}; "
-                                "check the MR target before merging.")
-            self.state["history_rewritten"] = True
+        """Warn when the dev moved a branch away from its base (reset/rebase onto another branch)."""
+        for name, ctx in self._repos():
+            wt = Path(ctx["worktree"])
+            p = subprocess.run(["git", "merge-base", "--is-ancestor", ctx["base_sha"], "HEAD"], cwd=str(wt),
+                               capture_output=True, env=self.env())
+            if p.returncode != 0:
+                mb = git(wt, "merge-base", ctx["base_sha"], "HEAD", check=False)
+                self.event("error", f"After {label}, {'repo ' + name + ': ' if self.multi() else ''}the branch no longer "
+                                    f"contains its base {ctx['base_sha'][:10]} (the agent reset or rebased it). Diffs now "
+                                    f"start from the merge-base {mb[:10]}; check the MR target before merging.")
+                ctx["history_rewritten"] = True
 
     def _commit_with_dev_fix(self, dev: dict, label: str, report: str = "") -> bool:
         """Commit leftovers; if hooks reject them, let the dev fix and retry. False = waiting for human."""
@@ -1585,17 +2176,32 @@ class Run:
         return False
 
     def _diff_block(self, full: bool = False) -> tuple[str, str]:
-        wt = Path(self.state["worktree"])
-        base = self.state["base_sha"] if full else (self.state.get("iter_base_sha") or self.state["base_sha"])
-        # base...HEAD = diff from the merge-base: correct even if the branch was moved onto another history
-        stat = git(wt, "diff", "--stat", f"{base}...HEAD")
-        diff = git(wt, "diff", f"{base}...HEAD")
-        if len(diff) <= DIFF_EMBED_LIMIT:
-            block = f"Diff `{base[:10]}...HEAD`:\n\n```diff\n{diff}\n```"
-        else:
-            block = (f"The diff is large. Summary:\n```\n{stat}\n```\n"
-                     f"Read it yourself with `git diff {base}...HEAD` (and per file).")
-        return stat, block
+        parts = []
+        for name, ctx in self._repos():
+            wt = Path(ctx["worktree"])
+            base = ctx["base_sha"] if full else (ctx.get("iter_base_sha") or ctx["base_sha"])
+            # base...HEAD = diff from the merge-base: correct even if the branch was moved onto another history
+            parts.append((name, ctx, base, git(wt, "diff", "--stat", f"{base}...HEAD", check=False),
+                          git(wt, "diff", f"{base}...HEAD", check=False)))
+        if not self.multi():
+            _, _, base, stat, diff = parts[0]
+            if len(diff) <= DIFF_EMBED_LIMIT:
+                return stat, f"Diff `{base[:10]}...HEAD`:\n\n```diff\n{diff}\n```"
+            return stat, (f"The diff is large. Summary:\n```\n{stat}\n```\n"
+                          f"Read it yourself with `git diff {base}...HEAD` (and per file).")
+        big = sum(len(p[4]) for p in parts) > DIFF_EMBED_LIMIT
+        stat_all, blocks = [], []
+        for name, ctx, base, stat, diff in parts:
+            where = "." if ctx is self.state else f"{REPOS_DIR}/{name}"
+            stat_all.append(f"[{name}]\n{stat or '(no changes)'}")
+            if not diff:
+                blocks.append(f"### Repo `{name}`: no changes")
+            elif big:
+                blocks.append(f"### Repo `{name}` (in `{where}`)\n```\n{stat}\n```\n"
+                              f"Read it with `git -C {where} diff {base}...HEAD`.")
+            else:
+                blocks.append(f"### Repo `{name}` (in `{where}`), diff `{base[:10]}...HEAD`\n\n```diff\n{diff}\n```")
+        return "\n".join(stat_all), "\n\n".join(blocks)
 
     def do_implement(self):
         if self.state.get("chosen_dev") not in [d["id"] for d in self.members("dev")]:
@@ -1622,8 +2228,11 @@ class Run:
             return
         stat, _ = self._diff_block()
         if not stat:
-            return self.wait("error", "The developer finished but there are no changes on the branch.",
-                             ["retry", "abort"])
+            self.state["impl_report"] = r["text"]
+            return self.wait("no_changes", "The developer finished but there are no changes on the branch.",
+                             ["retry", "ask_lead", "abort"],
+                             questions="**Developer's report** (Retry sends your note to the developer; Ask the lead "
+                                       "lets the lead decide what to do):\n\n" + r["text"][:5000])
         self.state["impl_report"] = r["text"]
         if self.members("tester") and self.ttype() == "build":
             return self.go("tests")
@@ -1730,7 +2339,8 @@ class Run:
         prompt = lambda m: render("review", member_id=m["id"], round=rnd, rules=self.rules(m), brief=self.brief(),
                                   test_gate=test_gate,
                                   title=self.state["title"],
-                                  task=self.task_text() + ("\n\n" + self._mr_context() if self.ttype() == "review" else ""),
+                                  task=self.task_text() + ("\n\n" + self._mr_context() if self.ttype() == "review" else "")
+                                  + self._snapshot_note(),
                                   plan=self.state.get("approved_plan") or ("(Reviewing an existing change; there is no plan. "
                                        "Judge it against the task.)" if self.ttype() == "review" else ""),
                                   impl_report=(self.state.get("impl_report") or "(none: someone else wrote this change)")
@@ -1757,8 +2367,8 @@ class Run:
         if self.ttype() == "review" and not self.fix_mode():
             return self.go("lead_final")
         if all(v == "APPROVE" for v in verdicts if v != "ERROR"):
-            self.event("status", f"Review round {rnd}: approved")
-            return self.go("mr")
+            self.event("status", f"Review round {rnd}: approved; the lead checks the work")
+            return self.go("lead_check")
         limit = int(self.settings.get("max_review_rounds", 3)) + self.state.get("extra_review_rounds", 0)
         repeated = self._repeated_findings(rnd)
         if rnd >= limit or repeated:
@@ -1774,12 +2384,13 @@ class Run:
         self.go("fix")
 
     def _revert_readonly(self, who: str):
-        """Reviewers and the lead must not change code: undo anything they touched."""
-        wt = Path(self.state["worktree"])
-        if git(wt, "status", "--porcelain"):
-            git(wt, "reset", "-q", "--hard", "HEAD")
-            git(wt, "clean", "-qfd")
-            self.event("status", f"{who} modified files; changes were reverted.")
+        """Reviewers and the lead must not change code: undo anything they touched (in every repo of the task)."""
+        for name, ctx in self._repos():
+            wt = Path(ctx["worktree"])
+            if wt.exists() and git(wt, "status", "--porcelain", check=False):
+                git(wt, "reset", "-q", "--hard", "HEAD")
+                git(wt, "clean", "-qfd")      # git-excluded folders (.brigade-repos, …) are kept
+                self.event("status", f"{who} modified files{' in ' + name if self.multi() else ''}; changes were reverted.")
 
     @staticmethod
     def _serious(text: str) -> set[str]:
@@ -1836,7 +2447,13 @@ class Run:
         dev = self.member(self.state["chosen_dev"])
         rnd = self.state["review_round"]
         arb = self.state.pop("arbitration_accepted", None)
+        lead_fb = self.state.pop("lead_feedback", None)
         reviews = self._reviews_md(rnd)
+        if lead_fb:
+            arb = None
+            reviews = ("## The lead checked the work and sends it back. Do exactly this\n" + lead_fb
+                       + "\n\n<details><summary>Last reviews, for context</summary>\n\n" + reviews + "\n</details>")
+            self.state["extra_review_rounds"] = self.state.get("extra_review_rounds", 0) + 1
         if arb:
             reviews = ("## Decision from the lead (fix ONLY these; the lead rejected the other findings)\n" + arb
                        + "\n\n<details><summary>Original reviews, for context</summary>\n\n" + reviews + "\n</details>")
@@ -1856,6 +2473,8 @@ class Run:
         self.state["fix_reports"].append(r["text"])
         if not self._test_gate(dev):
             return
+        if not self.members("reviewer") or not self.builds():
+            return self.go("lead_check")
         self.state["review_round"] = rnd + 1
         self.go("review")
 
@@ -1882,8 +2501,8 @@ class Run:
         self.state["arbitration"] = {"round": rnd, "decision": decision.split()[0] if decision else "?", "text": r["text"]}
         self.artifact(f"arbitration-{rnd}", r["text"])
         if decision.startswith("SHIP"):
-            self.event("status", "Lead decided to ship: remaining findings rejected")
-            return self.go("mr")
+            self.event("status", "Lead decided the review is done: remaining findings rejected")
+            return self.go("lead_check")
         if decision.startswith("FIX") and accepted.strip().lower() not in ("", "none"):
             self.state["arbitration_accepted"] = accepted
             self.state["extra_review_rounds"] = self.state.get("extra_review_rounds", 0) + 1
@@ -1893,11 +2512,202 @@ class Run:
         self.wait("review_exhausted", "Review did not converge and the lead wants your decision.",
                   ["approve_anyway", "more_round", "abort"], questions=q, lead=r["text"])
 
+    # ---- lead check: the gate before any push or merge request ------------------
+
+    def _git_facts(self) -> str:
+        out = []
+        for name, ctx in self._repos():
+            wt = Path(ctx["worktree"])
+            base = ctx["base_sha"]
+            log = git(wt, "log", "--format=%h %s", f"{base}..HEAD", check=False) or "(no commits)"
+            target = ctx.get("mr_target") or ctx["base_branch"]
+            lines = ([f"### Repo `{name}`" + (" (primary)" if ctx is self.state else f" (in `{REPOS_DIR}/{name}`)")]
+                     if self.multi() else [])
+            lines += [f"- Working branch: `{ctx['branch']}`",
+                      f"- Base: `{ctx['base_branch']}` at {base[:10]} (the task's commits start after this)",
+                      f"- MR target if opened now: `{target}`",
+                      f"- Merge request: {ctx.get('mr_url') or 'not opened yet'}",
+                      f"- Commits of this task:\n```\n{log}\n```"]
+            if ctx.get("history_rewritten"):
+                lines.append("- The branch history was rewritten in this task; pushing needs the human's OK (force push).")
+            out.append("\n".join(lines))
+        ctx = self._mr_context()
+        if ctx and "no merge request" not in ctx.lower():
+            out.append(ctx)
+        if self.multi():
+            out.append("Several repositories: in GIT, prefix an operation with `@<repo>` to apply it to that repo "
+                       f"(no prefix = `{self.primary_name()}`); MR_TARGET can be `<repo>=<branch>, <repo>=<branch>`.")
+        return "\n\n".join(out)
+
+    def do_lead_check(self):
+        lead = self.members("lead")[0]
+        n = self.state.get("lead_checks", 0) + 1
+        limit = int(self.settings.get("max_lead_checks", 4))
+        rnd = self.state.get("review_round") or 0
+        _, diff_block = self._diff_block(full=True)
+        arb = self.state.get("arbitration")
+        hist = "\n\n".join(f"### Check {i + 1}: {h['verdict']}\n{h['text'][:2500]}"
+                           for i, h in enumerate(self.state.get("lead_check_history") or [])) or "(this is your first check)"
+        prompt = render("lead_check", member_id=lead["id"], title=self.state["title"], task=self.task_text(),
+                        brief=self.brief(), git_facts=self._git_facts(), conventions=self._conventions(),
+                        test_gate=self.test_gate_md(), tester_report=self.state.get("tester_report") or "(no tester on this task)",
+                        dev_report=((self.state.get("fix_reports") or [None])[-1] or self.state.get("impl_report") or "(none)")[:6000],
+                        reviews=self._reviews_md(rnd) if rnd else "(no review step)",
+                        arbitration=(f"## Your arbitration of the review\n{arb['text']}" if arb else ""),
+                        history=hist, diff_block=diff_block, language=self.lang())
+        notes = self.human_notes()
+        if notes:
+            prompt = notes + "\n\n" + prompt
+        r = self.call(f"leadcheck{n}", lead, prompt)
+        if self.state["status"] != "running":
+            return
+        self._revert_readonly("The lead")
+        if not r["ok"]:
+            return self.wait("error", f"The lead could not check the work: {r['error']}", ["retry", "abort"])
+        text = r["text"]
+        verdict = (parse_block(text, "VERDICT") or "").upper().split(" ")[0].strip("*`.") or "ASK_HUMAN"
+        table = re.sub(r"\s*```\s*$", "", text.split("VERDICT:")[0].strip())
+        reason = ""
+        if verdict == "DONE" and ("❌" in table or "⚠" in table):
+            verdict, reason = "ASK_HUMAN", "The lead answered DONE but some criteria are not ✅."
+        if verdict == "DONE" and self.state.get("test_gate") and not self.state["test_gate"]["ok"]:
+            verdict, reason = "ASK_HUMAN", "The lead answered DONE but the test gate is failing."
+        self.state["lead_checks"] = n
+        self.state.setdefault("lead_check_history", []).append({"verdict": verdict, "text": text})
+        self.artifact(f"lead-check-{n}", text)
+        for key, field in (("MR_TITLE", "mr_title"), ("MR_DESCRIPTION", "mr_description")):
+            v = _none_to_empty(parse_block(text, key) or "")
+            if v:
+                self.state[field] = v.split("\n")[0].strip("`* ") if key == "MR_TITLE" else v
+        tgt = _none_to_empty((parse_block(text, "MR_TARGET") or "").split("\n")[0].strip("`* "))
+        if tgt:
+            self._set_targets(tgt)
+        self.state["lead_check"] = {"n": n, "verdict": verdict, "text": text}
+        if verdict == "DONE":
+            self.event("status", f"Lead check {n}: everything is green ✔")
+            return self.go("mr")
+        if verdict in ("FIX", "GIT") and n >= limit:
+            verdict, reason = "ASK_HUMAN", f"Still not green after {n} lead checks."
+        if verdict == "FIX":
+            fix = _none_to_empty(parse_block(text, "FIX") or "")
+            if not self.members("dev"):
+                verdict, reason = "ASK_HUMAN", "The lead wants code changes but no dev is on this task."
+            else:
+                self.state["lead_feedback"] = fix or text
+                self.event("status", f"Lead check {n}: back to the developer")
+                return self.go("fix")
+        if verdict == "GIT":
+            ok, report = self._git_ops(_none_to_empty(parse_block(text, "GIT") or ""))
+            self.state.setdefault("lead_check_history", [])[-1]["text"] += f"\n\n**Orchestrator ran the git operations:**\n{report}"
+            if not ok:
+                verdict, reason = "ASK_HUMAN", f"A git operation failed (the branch was restored):\n{report}"
+            else:
+                dev = self.member(self.state["chosen_dev"]) if self.state.get("chosen_dev") else (self.members("dev") or [None])[0]
+                if dev and not self._test_gate(dev):
+                    return
+                return self.go("lead_check")
+        q = _none_to_empty(parse_block(text, "QUESTIONS") or "")
+        self.wait("lead_check_human", (reason + " " if reason else "") + "The lead needs you before the merge request.",
+                  ["answer", "send_to_dev", "accept_anyway", "abort"], questions=(q + "\n\n---\n\n" if q else "") + table.strip())
+
+    def _set_target(self, branch: str, ctx: dict | None = None):
+        ctx = ctx if ctx is not None else self.state
+        branch = branch.removeprefix("origin/").removeprefix(f"{(self.settings.get('mr') or {}).get('remote', 'origin')}/")
+        cur = ctx.get("mr_target") or ctx["base_branch"]
+        if branch and branch != cur:
+            ctx["mr_target"] = branch
+            if ctx.get("mr_created"):
+                ctx["mr_retarget"] = True
+            name = next((n for n, c in self._repos() if c is ctx), "")
+            self.event("status", f"MR target{' (' + name + ')' if self.multi() else ''} set to {branch}")
+
+    def _set_targets(self, spec: str):
+        """MR_TARGET from the lead: `branch` (primary repo) or `repo=branch, repo=branch`."""
+        if "=" not in spec:
+            return self._set_target(spec)
+        for part in re.split(r"[,;\n]+", spec):
+            if "=" in part:
+                name, br = (x.strip(" `*") for x in part.split("=", 1))
+                c = self._ctx(name)
+                if c is not None and br:
+                    self._set_target(br, c)
+
+    def _git_ops(self, ops: str) -> tuple[bool, str]:
+        """Branch work the lead asked for (the developer may not rebase). Local only, with a backup to restore.
+        `@<repo> OP …` applies to another repo of the task; without a prefix, to the primary repo."""
+        remote = (self.settings.get("mr") or {}).get("remote", "origin")
+        env = self.env()
+        k = self.state.get("git_ops_count", 0) + 1
+        self.state["git_ops_count"] = k
+        keys = ("base_sha", "base_branch", "mr_target", "mr_retarget", "history_rewritten")
+        snap = {}       # repo name -> (ctx, head, backup, saved fields), taken before the first change to that repo
+        done = []
+
+        def touch(name: str, ctx: dict):
+            if name not in snap:
+                wt = Path(ctx["worktree"])
+                head = git(wt, "rev-parse", "HEAD")
+                backup = f"brigade-backup/{self.id}-{k}"
+                git(wt, "branch", "-f", backup, head)
+                snap[name] = (ctx, head, backup, {x: ctx.get(x) for x in keys})
+
+        def restore(msg: str) -> tuple[bool, str]:
+            for name, (ctx, head, backup, saved) in snap.items():
+                wt = Path(ctx["worktree"])
+                sh(wt, ["git", "rebase", "--abort"], env=env)
+                git(wt, "reset", "-q", "--hard", backup)
+                ctx.update(saved)
+            where = ", ".join(f"{n} → {h[:10]}" for n, (_, h, _, _) in snap.items())
+            return False, "\n".join(done + [msg, f"(restored: {where}; backup branch brigade-backup/{self.id}-{k})"])
+
+        for line in [x.strip(" -*`") for x in ops.splitlines() if x.strip(" -*`")]:
+            m = re.match(r"(?:@([\w.-]+)\s+)?(REBASE_ONTO|SQUASH|TARGET)\s+(.+)$", line)
+            if not m:
+                return restore(f"Unknown operation: {line}")
+            rname, op, arg = m.group(1) or self.primary_name(), m.group(2), m.group(3).strip().strip("`\"'")
+            ctx = self._ctx(rname)
+            if ctx is None:
+                return restore(f"Unknown repo @{rname}")
+            tag = f"[{rname}] " if self.multi() else ""
+            wt = Path(ctx["worktree"])
+            pushed = bool(git(wt, "rev-parse", "--verify", "-q", f"refs/remotes/{remote}/{ctx['branch']}", check=False))
+            if op == "REBASE_ONTO":
+                touch(rname, ctx)
+                if arg.startswith(f"{remote}/"):
+                    sh(wt, ["git", "fetch", "-q", remote, arg[len(remote) + 1:]], env=env)
+                new_base = git(wt, "rev-parse", "--verify", "-q", arg, check=False)
+                if not new_base:
+                    return restore(f"{tag}REBASE_ONTO {arg}: no such branch or commit")
+                old_branch = ctx["base_branch"]
+                code, out = sh(wt, ["git", "rebase", "--onto", new_base, ctx["base_sha"]], env=env)
+                if code != 0:
+                    return restore(f"{tag}REBASE_ONTO {arg} failed (conflicts?):\n{out[-1500:]}")
+                ctx["base_sha"] = new_base
+                ctx["base_branch"] = arg.removeprefix(f"{remote}/")
+                ctx["history_rewritten"] = ctx.get("history_rewritten") or pushed
+                if not ctx.get("mr_target") or ctx.get("mr_target") == old_branch:
+                    self._set_target(ctx["base_branch"], ctx)
+                done.append(f"- {tag}REBASE_ONTO {arg}: ok, base is now {new_base[:10]}")
+            elif op == "SQUASH":
+                if (git(wt, "rev-list", "--count", f"{ctx['base_sha']}..HEAD") or "0") == "0":
+                    return restore(f"{tag}SQUASH: no commits to squash")
+                touch(rname, ctx)
+                git(wt, "reset", "-q", "--soft", ctx["base_sha"])
+                code, out = sh(wt, ["git", "commit", "-q", "-m", arg], env=env)
+                if code != 0:
+                    return restore(f"{tag}SQUASH failed (pre-commit hook?):\n{out[-1500:]}")
+                ctx["history_rewritten"] = ctx.get("history_rewritten") or pushed
+                done.append(f"- {tag}SQUASH: ok, one commit \"{arg}\"")
+            else:
+                self._set_target(arg, ctx)
+                done.append(f"- {tag}TARGET {arg}: ok")
+        self.event("status", "Git operations by the lead:\n" + "\n".join(done))
+        return True, "\n".join(done) or "(no operations)"
+
     def do_mr(self):
         if self.fix_mode():
             return self._push_fixes()
         mr = self.settings.get("mr") or {}
-        wt = Path(self.state["worktree"])
         tool = (mr.get("tool") or "none") if mr.get("enabled") else "none"
         if self.wanted() and "mr" not in self.wanted():
             if not self.state.get("branch_named") and not self.state.get("mr_url"):
@@ -1907,44 +2717,100 @@ class Run:
         if not self.state.get("branch_named") and not self.state.get("mr_url"):   # no lead naming (no intake)
             prefix = "fix" if self.ttype() == "quickfix" else "feat"
             self._name_branch(f"{prefix}/{slugify(self.state['title'])}")
-        desc = mr_summary(self.state.get("impl_report", ""))
+        desc = self.state.get("mr_description") or mr_summary(self.state.get("impl_report", ""))
         self.artifact("mr_description", desc)
         if tool == "none":
             self.state["mr_url"] = None
             self.event("status", f"MR disabled. Result is on local branch {self.state['branch']}")
             return self.go("lead_final")
-        remote, branch, target = mr.get("remote", "origin"), self.state["branch"], self.state["base_branch"]
-        code, out = sh(wt, ["git", "push", "-u", remote, branch])
-        self.event("status", f"git push: {out[-500:]}")
-        if code != 0:
-            return self.wait("error", f"git push failed: {out[-800:]}", ["retry", "abort"])
-        if self.state.get("mr_created"):
-            # Follow-up: the push already updated the existing MR; optionally add a short note for this round.
-            if not mr.get("post_notes"):
-                self.event("status", "MR updated by push (no comment posted)")
-                return self.go("lead_final")
-            ups = self.state.get("followups") or []
-            ask = (ups[-1]["text"].strip().splitlines() or [""])[0][:120] if ups else ""
-            note = f"Follow-up: {ask}\n\n{mr_summary(self.state.get('impl_report', ''))}".strip()
-            argv = (["glab", "mr", "note", branch, "-m", note] if tool == "glab"
-                    else ["gh", "pr", "comment", branch, "--body", note])
-            code, out = sh(wt, argv)
-            self.event("status", f"MR updated by push; note: {'ok' if code == 0 else out[-300:]}")
+        if self.state.pop("push_skipped", False):
+            self.event("status", f"Not pushed: the work stays on local branch {self.state['branch']}")
             return self.go("lead_final")
+        remote = mr.get("remote", "origin")
+        # extra repos first (only those the team changed), the primary last so its MR can link to the others
+        plan = []
+        for name, ctx in self._repos()[1:] + self._repos()[:1]:
+            primary = ctx is self.state
+            if not primary and not ctx.get("mr_created") and not self._commits_in(ctx):
+                continue
+            wt, branch = Path(ctx["worktree"]), ctx["branch"]
+            remote_sha = git(wt, "rev-parse", "--verify", "-q", f"refs/remotes/{remote}/{branch}", check=False)
+            force = bool(remote_sha) and bool(ctx.get("history_rewritten")) and \
+                subprocess.run(["git", "merge-base", "--is-ancestor", remote_sha, "HEAD"], cwd=str(wt),
+                               capture_output=True).returncode != 0
+            plan.append({"name": name, "ctx": ctx, "wt": wt, "branch": branch, "remote_sha": remote_sha, "force": force,
+                         "target": ctx.get("mr_target") or ctx["base_branch"],
+                         "retarget": bool(ctx.get("mr_created") and ctx.get("mr_retarget"))})
+        risky = [p for p in plan if p["force"] or p["retarget"]]
+        if risky and not self.state.get("mr_update_ok"):
+            what, logs = [], []
+            for p in risky:
+                where = f" in {p['name']}" if self.multi() else ""
+                if p["force"]:
+                    what.append(f"force-push `{p['branch']}`{where} (its history was rewritten: rebase/squash); "
+                                "refused if someone else pushed meanwhile")
+                if p["retarget"]:
+                    what.append(f"change the MR target{where} to `{p['target']}`")
+                logs.append((f"[{p['name']}]\n" if self.multi() else "")
+                            + git(p["wt"], "log", "--oneline", f"{p['ctx']['base_sha']}..HEAD"))
+            return self.wait("mr_update_confirm", "Before updating the merge request, Brigade needs your OK to: "
+                             + "; ".join(what) + ".", ["confirm_update", "skip_push", "abort"],
+                             questions="Commits that will be on the branch:\n```\n" + "\n\n".join(logs) + "\n```")
+        self.state["mr_update_ok"] = False
+        for p in plan:
+            argv = ["git", "push", "-u", remote, p["branch"]]
+            if p["force"]:
+                argv = ["git", "push", f"--force-with-lease=refs/heads/{p['branch']}:{p['remote_sha']}", "-u", remote, p["branch"]]
+            code, out = sh(p["wt"], argv)
+            self.event("status", f"git push{' (' + p['name'] + ')' if self.multi() else ''}: {out[-500:]}")
+            if code != 0:
+                return self.wait("error", f"git push failed{' in ' + p['name'] if self.multi() else ''}: {out[-800:]}",
+                                 ["retry", "abort"])
+            p["ctx"]["history_rewritten"] = False
+            if p["retarget"]:
+                argv = (["glab", "mr", "update", p["branch"], "--target-branch", p["target"]] if tool == "glab"
+                        else ["gh", "pr", "edit", p["branch"], "--base", p["target"]])
+                code, out = sh(p["wt"], argv)
+                self.event("status" if code == 0 else "error",
+                           f"MR target{' (' + p['name'] + ')' if self.multi() else ''} → {p['target']}: "
+                           f"{'ok' if code == 0 else out[-300:]}")
+                if code == 0:
+                    p["ctx"]["mr_retarget"] = False
         title = self.state.get("mr_title") or self.state["title"]
-        if tool == "glab":
-            argv = ["glab", "mr", "create", "--source-branch", branch, "--target-branch", target,
-                    "--title", title, "--description", desc, "--yes"] + (["--draft"] if mr.get("draft", True) else [])
-        else:
-            argv = ["gh", "pr", "create", "--head", branch, "--base", target, "--title", title,
-                    "--body", desc] + (["--draft"] if mr.get("draft", True) else [])
-        code, out = sh(wt, argv)
-        self.event("status", f"{tool}: {out[-500:]}")
-        if code != 0:
-            return self.wait("error", f"Creating the MR failed: {out[-800:]}", ["retry", "abort"])
-        urls = re.findall(r"https?://\S+", out)
-        self.state["mr_url"] = urls[-1] if urls else None
-        self.state["mr_created"] = True
+        for p in plan:
+            ctx, branch, wt = p["ctx"], p["branch"], p["wt"]
+            if ctx.get("mr_created"):
+                # Follow-up: the push already updated the existing MR; optionally add a short note for this round.
+                if not mr.get("post_notes"):
+                    self.event("status", f"MR updated by push{' (' + p['name'] + ')' if self.multi() else ''}")
+                    continue
+                ups = self.state.get("followups") or []
+                ask = (ups[-1]["text"].strip().splitlines() or [""])[0][:120] if ups else ""
+                note = f"Follow-up: {ask}\n\n{mr_summary(self.state.get('impl_report', ''))}".strip()
+                argv = (["glab", "mr", "note", branch, "-m", note] if tool == "glab"
+                        else ["gh", "pr", "comment", branch, "--body", note])
+                code, out = sh(wt, argv)
+                self.event("status", f"MR updated by push; note: {'ok' if code == 0 else out[-300:]}")
+                continue
+            body = desc
+            if self.multi():
+                others = [f"- {n}: {c['mr_url']}" for n, c in self._repos() if c is not ctx and c.get("mr_url")]
+                body = desc + (f"\n\nPart of one change across several repositories (this MR: `{p['name']}`)."
+                               + ("\n" + "\n".join(others) if others else ""))
+            if tool == "glab":
+                argv = ["glab", "mr", "create", "--source-branch", branch, "--target-branch", p["target"],
+                        "--title", title, "--description", body, "--yes"] + (["--draft"] if mr.get("draft", True) else [])
+            else:
+                argv = ["gh", "pr", "create", "--head", branch, "--base", p["target"], "--title", title,
+                        "--body", body] + (["--draft"] if mr.get("draft", True) else [])
+            code, out = sh(wt, argv)
+            self.event("status", f"{tool}{' (' + p['name'] + ')' if self.multi() else ''}: {out[-500:]}")
+            if code != 0:
+                return self.wait("error", f"Creating the MR{' in ' + p['name'] if self.multi() else ''} failed: "
+                                 f"{out[-800:]}", ["retry", "abort"])
+            urls = re.findall(r"https?://\S+", out)
+            ctx["mr_url"] = urls[-1] if urls else None
+            ctx["mr_created"] = True
         self.go("lead_final")
 
     def _lead_report(self):
@@ -2041,6 +2907,16 @@ class Run:
             return self._lead_report()
         if self._produce_missing_files():   # make asked-for report/dashboard before the lead checks the result
             return
+        chk = self.state.get("lead_check")
+        if chk and (chk["verdict"] == "DONE" or self.state.get("accepted_by_human")):
+            facts = self._mr_facts() if self.state.get("mr_url") else f"Branch `{self.state['branch']}` (not pushed)"
+            for r in self.state.get("extra_repos") or []:
+                facts += (f"\n- Repo `{r['name']}`: " + (r["mr_url"] or f"branch `{r['branch']}` (no merge request)")
+                          if r.get("mr_url") or self._commits_in(r) else f"\n- Repo `{r['name']}`: no changes")
+            head = "" if chk["verdict"] == "DONE" else "**You accepted this with the open items below.**\n\n"
+            body = re.sub(r"\n*```\s*\n\s*VERDICT:.*?```\s*$", "", chk["text"], flags=re.S).strip()
+            self.state["lead_final"] = head + body + "\n\n## Merge request\n" + facts
+            return self.go("deliver")
         if not self.settings.get("lead_final_review", True):
             return self.go("deliver")
         lead = self.members("lead")[0]
@@ -2136,7 +3012,9 @@ class Manager:
     def create(self, *, team_name: str, repo: str, base_branch: str, title: str, task: str,
                grants: list | None = None, repo_venv: str = "", task_type: str = "auto",
                review_target: str = "", review_staffing: bool | None = None,
-               outputs: list | None = None, output_note: str = "", resources: list | None = None) -> Run:
+               outputs: list | None = None, output_note: str = "", resources: list | None = None,
+               repos: list | None = None) -> Run:
+        base_explicit = base_branch.strip()
         team = load_team(team_name)
         task_type = task_type if task_type in TASK_TYPES else "auto"
         missing = [r for r in TASK_NEEDS[task_type] if not any(m["role"] == r for m in team["members"])]
@@ -2144,18 +3022,23 @@ class Manager:
             raise RuntimeError(f"A {task_type} task needs at least one {', '.join(missing)} in the team")
         repo_path = Path(repo).expanduser().resolve()
         top = git(repo_path, "rev-parse", "--show-toplevel")
-        review_ref, mr_url = None, None
+        review_ref, mr_url, snap = None, None, None
+        run_id = f"{datetime.now():%Y%m%d-%H%M%S}-{slugify(title)}"
         if task_type == "review":
             if not review_target.strip():
-                raise RuntimeError("Give the MR (URL, !number) or branch to review")
-            review_ref, src, base_branch, base_ref, mr_url = resolve_review_target(top, review_target, base_branch.strip())
+                raise RuntimeError("Give the MR (URL, !number), branch, or worktree path to review")
+            target, wip_path = normalize_review_target(top, review_target)
+            review_ref, src, base_branch, base_ref, mr_url = resolve_review_target(top, target, base_branch.strip())
+            if wip_path and git(wip_path, "status", "--porcelain", check=False):
+                sha, n = snapshot_worktree(wip_path, f"refs/brigade/snapshots/{run_id}")
+                snap = {"path": wip_path, "files": n, "commit": sha, "branch_ref": review_ref}
+                review_ref = sha
             base_sha = git(top, "merge-base", base_ref, review_ref)
         else:
             base_branch = base_branch.strip() or git(top, "rev-parse", "--abbrev-ref", "HEAD")
             base_sha = git(top, "rev-parse", base_branch)
             if task_type == "research":  # read-only task: no new branch
                 review_ref, src = base_sha, base_branch
-        run_id = f"{datetime.now():%Y%m%d-%H%M%S}-{slugify(title)}"
         rdir = RUNS_DIR / run_id
         rdir.mkdir(parents=True)
         worktree = rdir / "worktree"
@@ -2166,7 +3049,7 @@ class Manager:
             branch = f"brigade/{run_id}"
             git(top, "worktree", "add", "-q", "-b", branch, str(worktree), base_sha)
         state = {
-            "id": run_id, "title": title, "task": task, "repo": top, "base_branch": base_branch,
+            "base_explicit": bool(base_explicit), "id": run_id, "title": title, "task": task, "repo": top, "base_branch": base_branch,
             "base_sha": base_sha, "branch": branch, "worktree": str(worktree), "team_name": team_name,
             "team": team, "created_at": datetime.now().isoformat(timespec="seconds"),
             "status": "running", "stage": "access" if grants else "plan", "waiting": None,
@@ -2175,6 +3058,7 @@ class Manager:
             "plan_round": 0, "review_round": 0, "mr_url": mr_url, "lead_final": None,
             "own_branch": None if review_ref else branch,
             "task_type": task_type, "review_ref": review_ref, "review_target": review_target.strip() or None,
+            "review_snapshot": snap,
             "research": [], "auto": task_type == "auto", "forced_type": None if task_type == "auto" else task_type,
             "review_staffing": bool(team.get("settings", {}).get("review_staffing", False)
                                     if review_staffing is None else review_staffing),
@@ -2187,6 +3071,13 @@ class Manager:
                     for p in (team.get("settings", {}).get("resources") or []) if str(p).strip()]
         if resources or team_res:
             run.add_resources(team_res + list(resources or []))
+        if repos and task_type != "review":
+            try:
+                run.add_repos(repos)
+            except Exception:
+                shutil.rmtree(rdir, ignore_errors=True)
+                git(top, "worktree", "prune", check=False)
+                raise
         if not grants:
             run.state["stage"] = run.first_stage()
             run.save()

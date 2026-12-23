@@ -9,60 +9,71 @@
 #
 # {param} trong lệnh được thay bằng giá trị bạn nhập lúc giao task.
 # allow: mẫu lệnh được phép (Claude Code: thành Bash(<mẫu>) trong --allowedTools).
+# via_brigade: agent không gọi CLI trực tiếp mà nhờ Brigade chạy hộ (qua socket); chỉ lệnh trong read_commands được chạy.
 # deny: mẫu lệnh bị cấm (Claude Code: --disallowedTools), dùng để giữ tool ở chế độ chỉ đọc.
 # network: true nếu tool cần internet (Codex: bật network cho sandbox).
 # default_roles: role được tick sẵn khi chọn tool trên UI.
 # type: bool cho tham số bật/tắt.
 # Giá trị mặc định của bạn: đặt trong .env của Brigade, dạng BRIGADE_<TOOL>_<PARAM>=giá trị
 #   (ví dụ BRIGADE_AWS_PROFILE=my-readonly-profile). Ưu tiên: biến môi trường > .env > tự dò (detect) > default ở đây.
-# detect: tự dò trên máy (aws_profile, aws_region, git_email, glab_host, gh_host).
-# env_fallback: dùng lại giá trị của tool khác nếu tool này chưa khai (athena dùng profile/region của aws).
+# detect: tự dò trên máy (aws_profile, aws_region = region của profile đã chọn trong ~/.aws/config, glab_host, gh_host).
+# env_fallback: dùng lại giá trị .env của tool khác (aws đọc cả BRIGADE_ATHENA_* cũ).
+# options: tham số chọn một trong vài giá trị (hiện thành ô chọn). required_if: chỉ bắt buộc khi tham số khác có giá trị đó.
+# scopes: allow/usage/agent_check theo giá trị của tham số scope. usage_if: thêm hướng dẫn khi tham số đó có giá trị.
+# check: mỗi lệnh là một list, hoặc {argv: [...], if: <tham số>} để chỉ chạy khi tham số đó có giá trị.
+# aliases: tên cũ của tool, kèm tham số cố định (task/team cũ ghi "athena" vẫn chạy).
 
 tools:
   aws:
-    label: "AWS CLI"
+    label: "AWS"
     kind: aws
-    description: "Call AWS with the profile you pick (a read-only profile is recommended)."
+    description: "AWS with the profile you pick: only Athena queries (default), or the full AWS CLI."
     params:
-      profile: {label: "AWS profile", default: "default", detect: aws_profile}
-      region:  {label: "Region", default: "us-east-1", detect: aws_region}
+      profile:         {label: "AWS profile", default: "default", detect: aws_profile}
+      region:          {label: "Region", default: "", detect: aws_region, placeholder: "from your AWS config"}
+      scope:
+        label: "Access"
+        default: "athena"
+        options: {athena: "Athena only: run queries (Athena, S3 list, Glue read)", full: "Full AWS CLI"}
+      workgroup:       {label: "Athena workgroup", default: "", choices: athena_workgroups, placeholder: "my-workgroup", required_if: {scope: athena}}
+      output_location: {label: "Athena S3 output (empty = workgroup default)", default: ""}
+      test_query:      {label: "Test Athena with SELECT 1", default: "yes", type: bool}
     login: "aws sso login --profile {profile}"
     check:
       - ["aws", "sts", "get-caller-identity", "--output", "json"]
-    allow: ["aws *"]
+      - {argv: ["aws", "athena", "get-work-group", "--work-group", "{workgroup}", "--output", "json"], if: workgroup}
+    athena_test_query: true          # SELECT 1 when a workgroup is set and test_query is on
+    env_fallback: [athena]           # BRIGADE_ATHENA_* keys from before the merge still work
+    aliases: {athena: {scope: athena}}   # old "athena" grants = aws with Athena-only access
     default_roles: [lead, researcher, dev]
     network: true
-    usage: >-
-      Use the `aws` CLI. Temporary credentials for profile `{profile}` (region {region}) are already in
-      the environment. Do not run `aws configure` or switch profiles.
-    agent_check: "Run `aws sts get-caller-identity` and report the Account and Arn."
-
-  athena:
-    label: "AWS Athena"
-    kind: aws
-    description: "Query Athena (Trino SQL). Checks the workgroup and runs a test SELECT 1."
-    params:
-      profile:         {label: "AWS profile", default: "default", detect: aws_profile}
-      region:          {label: "Region", default: "us-east-1", detect: aws_region}
-      workgroup:       {label: "Workgroup", default: "", choices: athena_workgroups, placeholder: "my-workgroup"}
-      output_location: {label: "S3 output (empty = workgroup default)", default: ""}
-      test_query:      {label: "Test with SELECT 1", default: "yes", type: bool}
-    login: "aws sso login --profile {profile}"
-    check:
-      - ["aws", "athena", "get-work-group", "--work-group", "{workgroup}", "--output", "json"]
-    athena_test_query: true
-    env_fallback: [aws]
-    allow: ["aws athena *", "aws s3 ls *", "aws glue get-*"]   # không cho s3 cp (có thể ghi)
-    default_roles: [lead, researcher, dev]
-    network: true
-    usage: >-
-      Use `aws athena start-query-execution --work-group {workgroup}` (then get-query-execution /
-      get-query-results) for SQL. Region {region}. Output location: {output_location}.
-      Credentials are already in the environment. Prefer LIMIT and partition filters; never run DDL or
-      INSERT unless the task explicitly asks for it.
-    agent_check: >-
-      Run `SELECT 1` through Athena in workgroup {workgroup} (start-query-execution, poll
-      get-query-execution until SUCCEEDED or FAILED) and report the final state.
+    scopes:
+      athena:
+        allow: ["aws athena *", "aws s3 ls *", "aws glue get-*"]   # no s3 cp (it can write)
+        # agents also have general Bash, so the obvious non-Athena commands are blocked outright (Claude Code).
+        # The real boundary is still the IAM permissions of the profile: use a read-only one.
+        deny: ["aws s3 cp *", "aws s3 mv *", "aws s3 rm *", "aws s3 sync *", "aws s3 mb *", "aws s3 rb *", "aws s3api *",
+               "aws iam *", "aws sts assume-role*", "aws ec2 *", "aws lambda *", "aws ecs *", "aws eks *", "aws rds *",
+               "aws dynamodb *", "aws secretsmanager *", "aws ssm *", "aws kms *", "aws sqs *", "aws sns *",
+               "aws cloudformation *", "aws glue create*", "aws glue delete*", "aws glue update*", "aws glue start*",
+               "aws glue batch*", "aws athena create*", "aws athena delete*", "aws athena update*"]
+        usage: >-
+          AWS access is limited to Athena queries (plus `aws s3 ls` and `aws glue get-*`). Credentials are already in
+          the environment.
+        agent_check: >-
+          Run `SELECT 1` through Athena in workgroup {workgroup} (start-query-execution, poll
+          get-query-execution until SUCCEEDED or FAILED) and report the final state.
+      full:
+        allow: ["aws *"]
+        usage: >-
+          Use the `aws` CLI. Temporary credentials for profile `{profile}` (region {region}) are already in
+          the environment. Do not run `aws configure` or switch profiles.
+        agent_check: "Run `aws sts get-caller-identity` and report the Account and Arn."
+    usage_if:
+      workgroup: >-
+        For SQL use `aws athena start-query-execution --work-group {workgroup}` (then get-query-execution /
+        get-query-results). Region {region}. Output location: {output_location}. Prefer LIMIT and partition
+        filters; never run DDL or INSERT unless the task explicitly asks for it.
 
   python:
     label: "Python"
@@ -87,21 +98,26 @@ tools:
     login: "glab auth login --hostname {host}"
     check:
       - ["glab", "auth", "status", "--hostname", "{host}"]
-    allow: ["glab mr view *", "glab mr diff *", "glab mr list *", "glab ci list *", "glab ci get *",
-            "glab ci trace *", "glab issue view *", "glab issue list *", "glab repo view *"]
+    via_brigade: true          # agents ask Brigade, which runs glab with your login outside the sandbox
+    read_commands: ["glab mr view *", "glab mr diff *", "glab mr list *", "glab ci list *", "glab ci get *",
+                    "glab ci trace *", "glab ci view *", "glab issue view *", "glab issue list *", "glab repo view *"]
+    allow: ["python3 {brigade}/bin/glab.py *"]
     deny: ["glab mr create*", "glab mr merge*", "glab mr update*", "glab mr close*", "glab mr reopen*",
            "glab mr note*", "glab mr approve*", "glab mr revoke*", "glab mr delete*", "glab mr rebase*",
            "glab ci run*", "glab ci retry*", "glab ci cancel*", "glab ci delete*", "glab issue create*",
            "glab issue note*", "glab issue update*", "glab issue close*", "glab issue delete*", "glab api *",
-           "glab release *", "glab repo delete*"]
+           "glab release *", "glab repo delete*", "glab repo create*", "glab repo fork*", "glab repo archive*",
+           "glab variable *", "glab label create*", "glab label delete*", "glab snippet create*", "glab schedule *",
+           "glab mr todo*", "glab mr subscribe*", "glab mr unsubscribe*", "glab auth *", "glab config set*"]
     default_roles: [lead, researcher, dev, reviewer]
-    network: true
+    network: false        # Brigade does the network call; the agent needs none
     usage: >-
-      Read GitLab ({host}) with glab, non-interactive commands only: `glab mr view <n> --comments`,
-      `glab mr diff <n>`, `glab mr list`, `glab ci list -b <branch>`, `glab ci get -b <branch>`,
-      `glab ci trace <job-id>` for a job log, `glab issue view <n>`. Read-only: never create, update,
-      comment, approve or merge anything. If something should be posted, propose it to the lead instead.
-    agent_check: "Run `glab mr list --per-page 3` and report how many MRs you see."
+      Read GitLab ({host}) with the `brigade` MCP tools: gitlab_mr_view, gitlab_mr_diff, gitlab_mr_list,
+      gitlab_ci_status, gitlab_ci_list, gitlab_ci_job_log, gitlab_issue_view, gitlab_issue_list, and gitlab_run for
+      other read-only glab commands. Brigade runs them with the human's login. If those tools are missing in your
+      session, use `python3 {brigade}/bin/glab.py <glab arguments>` instead. Never call `glab` directly.
+      Read-only: anything that creates, comments, approves or merges is refused; propose it to the lead instead.
+    agent_check: "Call the gitlab_mr_list tool with limit 3 (or `python3 {brigade}/bin/glab.py mr list --per-page 3` if the tool is missing) and report how many MRs you see."
 
   github:
     label: "GitHub"
@@ -112,19 +128,24 @@ tools:
     login: "gh auth login --hostname {host}"
     check:
       - ["gh", "auth", "status", "--hostname", "{host}"]
-    allow: ["gh pr view *", "gh pr diff *", "gh pr list *", "gh pr checks *", "gh run view *", "gh run list *",
-            "gh issue view *", "gh issue list *", "gh repo view *"]
+    via_brigade: true
+    read_commands: ["gh pr view *", "gh pr diff *", "gh pr list *", "gh pr checks *", "gh run view *", "gh run list *",
+                    "gh issue view *", "gh issue list *", "gh repo view *"]
+    allow: ["python3 {brigade}/bin/gh.py *"]
     deny: ["gh pr create*", "gh pr merge*", "gh pr comment*", "gh pr review*", "gh pr edit*", "gh pr close*",
            "gh pr reopen*", "gh run rerun*", "gh run cancel*", "gh run delete*", "gh issue create*",
            "gh issue comment*", "gh issue edit*", "gh issue close*", "gh issue delete*", "gh api *",
-           "gh release *", "gh repo delete*"]
+           "gh release *", "gh repo delete*", "gh repo create*", "gh repo fork*", "gh repo edit*", "gh repo archive*",
+           "gh label *", "gh secret *", "gh variable *", "gh workflow run*", "gh workflow enable*", "gh workflow disable*",
+           "gh auth *", "gh config set*"]
     default_roles: [lead, researcher, dev, reviewer]
-    network: true
+    network: false        # Brigade does the network call; the agent needs none
     usage: >-
-      Read GitHub ({host}) with gh: `gh pr view <n> --comments`, `gh pr diff <n>`, `gh pr checks <n>`,
-      `gh run view <id> --log-failed`, `gh issue view <n>`. Read-only: never create, comment, review or
-      merge. If something should be posted, propose it to the lead instead.
-    agent_check: "Run `gh pr list --limit 3` and report how many PRs you see."
+      Read GitHub ({host}) with the `brigade` MCP tools: github_pr_view, github_pr_diff, github_pr_list,
+      github_pr_checks, github_run_log, github_issue_view, and github_run for other read-only gh commands. If those
+      tools are missing in your session, use `python3 {brigade}/bin/gh.py <gh arguments>`. Never call `gh` directly.
+      Read-only: anything that comments, reviews or merges is refused; propose it to the lead instead.
+    agent_check: "Call the github_pr_list tool with limit 3 (or `python3 {brigade}/bin/gh.py pr list --limit 3` if the tool is missing) and report how many PRs you see."
 
   jira:
     label: "Jira & Confluence"
@@ -135,13 +156,13 @@ tools:
     connect: atlassian
     allow: ["python3 {brigade}/bin/atlassian.py *"]
     default_roles: [lead, researcher, dev, reviewer]
-    network: true
+    network: false        # Brigade does the network call; the agent needs none
     usage: >-
-      Read Jira and Confluence with `python3 {brigade}/bin/atlassian.py`: `issue <KEY>` (ticket with description
-      and comments), `search "<JQL>"`, `page <id or URL>` (Confluence page), `cql "<CQL>"` (find pages),
-      `tools` and `call <tool> '<json args>'` for any other read tool. Read-only: you cannot change tickets.
-      If a comment or status change is needed, propose it to the lead.
-    agent_check: "Run `python3 {brigade}/bin/atlassian.py me` and report the user name."
+      Read Jira and Confluence with the `brigade` MCP tools (Atlassian's read tools: getJiraIssue,
+      searchJiraIssuesUsingJql, getConfluencePage, searchConfluenceUsingCql, …; cloudId is filled in for you).
+      If those tools are missing in your session, use `python3 {brigade}/bin/atlassian.py` (issue, search, page, cql).
+      Read-only: you cannot change tickets. If a comment or status change is needed, propose it to the lead.
+    agent_check: "Call the atlassianUserInfo and getAccessibleAtlassianResources tools (or `python3 {brigade}/bin/atlassian.py me` if they are missing) and report the account and site."
 
   # Ví dụ MCP (bỏ comment và sửa lại cho đúng server của bạn):
   # slack:

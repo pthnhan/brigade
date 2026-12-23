@@ -20,7 +20,7 @@ from concurrent.futures import ThreadPoolExecutor
 from . import accounts
 from . import tools as toolsmod
 from .adapters import ROOT
-from .engine import RULES_DIR, TEAMS_DIR, Manager, load_providers
+from .engine import RULES_DIR, TEAMS_DIR, Manager, load_providers, load_team
 
 app = FastAPI(title="Brigade")
 
@@ -137,6 +137,8 @@ def login_account(provider: str):
 def list_tools():
     out = {}
     for k, t in toolsmod.catalog().items():
+        if t.get("hidden"):
+            continue
         res = toolsmod.resolved_defaults(t)
         params = {p: {**(spec or {}), "default": res[p]["value"], "source": res[p]["source"],
                       "env_key": toolsmod.env_key(k, p)} for p, spec in (t.get("params") or {}).items()}
@@ -206,7 +208,13 @@ def save_tool_defaults(tool_id: str, body: dict = Body(...)):
 def check_tool(tool_id: str, body: dict = Body(default={})):
     if tool_id not in toolsmod.catalog():
         raise HTTPException(404, "unknown tool")
-    return toolsmod.check_tool(tool_id, body.get("params"))
+    try:
+        return toolsmod.check_tool(tool_id, body.get("params"))
+    except Exception as exc:   # show why instead of a bare "Internal Server Error"
+        import traceback
+        traceback.print_exc()
+        return {"id": tool_id, "ok": False, "detail": f"The check crashed ({type(exc).__name__}: {exc}). "
+                "If you just updated Brigade, restart it (Ctrl+C, then ./start.sh)."}
 
 
 @app.post("/api/tools/{tool_id}/choices/{param}")
@@ -271,7 +279,11 @@ def get_team(name: str):
     f = TEAMS_DIR / f"{safe_name(name)}.yaml"
     if not f.exists():
         raise HTTPException(404, "team not found")
-    return yaml.safe_load(f.read_text(encoding="utf-8"))
+    team = yaml.safe_load(f.read_text(encoding="utf-8"))
+    st = team.get("settings") or {}
+    if st.get("tools"):   # default tools saved under an old id (athena) show as the tool they became
+        st["tools"] = [toolsmod.canonical_grant(g) for g in st["tools"]]
+    return team
 
 
 def validate_team(team: dict) -> list[str]:
@@ -341,9 +353,13 @@ def put_rules(name: str, body: dict = Body(...)):
 
 def summary(run) -> dict:
     s = run.state
-    return {k: s.get(k) for k in ("id", "title", "status", "stage", "team_name", "repo", "branch",
-                                   "created_at", "updated_at", "mr_url", "review_round", "iteration", "task_type",
-                                   "archived", "mr_state")}
+    out = {k: s.get(k) for k in ("id", "title", "status", "stage", "team_name", "repo", "branch",
+                                  "created_at", "updated_at", "mr_url", "review_round", "iteration", "task_type",
+                                  "archived", "mr_state")}
+    out["repos"] = [Path(s["repo"]).name] + [r["name"] for r in s.get("extra_repos") or []]
+    out["mrs"] = ([{"name": Path(s["repo"]).name, "url": s["mr_url"]}] if s.get("mr_url") else []) \
+        + [{"name": r["name"], "url": r["mr_url"]} for r in s.get("extra_repos") or [] if r.get("mr_url")]
+    return out
 
 
 @app.get("/api/runs")
@@ -448,6 +464,23 @@ def runs_mr_states(body: dict = Body(default={})):
     return out
 
 
+def _repos_arg(v) -> list[dict]:
+    """Other repos of a task: list of {path, base} or text lines 'path [base]'."""
+    if isinstance(v, str):
+        v = [l for l in v.splitlines() if l.strip()]
+    out = []
+    for x in v or []:
+        if isinstance(x, dict):
+            out.append({"path": str(x.get("path") or "").strip(), "base": str(x.get("base") or "").strip(),
+                        "branch": str(x.get("branch") or "").strip(), "why": str(x.get("why") or "")})
+        else:
+            parts = str(x).split()
+            if parts:
+                out.append({"path": parts[0], "base": parts[1] if len(parts) > 1 else "",
+                            "branch": parts[2] if len(parts) > 2 else ""})
+    return [o for o in out if o["path"]]
+
+
 @app.post("/api/runs")
 def create_run(body: dict = Body(...)):
     for k in ("team", "repo", "title", "task"):
@@ -465,7 +498,7 @@ def create_run(body: dict = Body(...)):
                            repo_venv=body.get("repo_venv", ""), task_type=body.get("task_type") or "auto",
                            review_target=body.get("review_target", ""), review_staffing=body.get("review_staffing"),
                            outputs=body.get("outputs") or [], output_note=body.get("output_note", ""),
-                           resources=body.get("resources") or [])
+                           resources=body.get("resources") or [], repos=_repos_arg(body.get("repos")))
     except Exception as exc:
         raise HTTPException(400, str(exc))
     return summary(run)
@@ -504,7 +537,7 @@ def run_answer(run_id: str, body: dict = Body(...)):
         raise HTTPException(409, "run is not waiting for you")
     try:
         run.answer(body.get("action", ""), body.get("text", ""), body.get("choice"), body.get("data"))
-    except ValueError as exc:
+    except (ValueError, RuntimeError) as exc:
         raise HTTPException(400, str(exc))
     return {"ok": True}
 
@@ -565,6 +598,27 @@ def run_resume(run_id: str, body: dict = Body(default={})):
     return {"ok": True}
 
 
+@app.get("/api/runs/{run_id}/restaff")
+def run_restaff_info(run_id: str, latest: bool = False):
+    try:
+        return get_run(run_id).restaff_info(latest)
+    except Exception as exc:
+        raise HTTPException(400, str(exc))
+
+
+@app.post("/api/runs/{run_id}/restaff")
+def run_restaff(run_id: str, body: dict = Body(...)):
+    run = get_run(run_id)
+    if body.get("resume"):
+        require_logged_in(load_team(run.state["team_name"]) if body.get("reload_team") else run.team)
+    try:
+        run.restaff(body.get("playbook", ""), body.get("staff") or {}, body.get("brief", ""),
+                    bool(body.get("reload_team")), bool(body.get("resume")), body.get("note", ""))
+    except Exception as exc:
+        raise HTTPException(409, str(exc))
+    return {"ok": True}
+
+
 @app.post("/api/runs/{run_id}/followup")
 def run_followup(run_id: str, body: dict = Body(...)):
     run = get_run(run_id)
@@ -574,7 +628,7 @@ def run_followup(run_id: str, body: dict = Body(...)):
         grants = toolsmod.normalize_grants(body["tools"]) if "tools" in body else None
         run.followup(body.get("text", ""), body.get("plan_gate", ""), bool(body.get("reload_team")), grants,
                      body.get("review_staffing"), body.get("outputs") or [], body.get("output_note", ""),
-                     body.get("resources") or [])
+                     body.get("resources") or [], _repos_arg(body.get("repos")))
     except Exception as exc:
         raise HTTPException(409, str(exc))
     return {"ok": True}

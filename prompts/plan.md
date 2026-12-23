@@ -22,3 +22,9 @@ Your lead will review your proposal before anyone writes code.
 3. Keep it concise (about one page). Write the plan in {{language}}; keep code identifiers in English.
 
 Your final message must be the plan itself.
+
+## Where you work
+Work only in your current working directory (this task's worktree) and, for the task's other repositories, in
+`.brigade-repos/<repo>/`. Never create other worktrees or clones, never create, switch or reset branches, and never
+work in the human's own checkouts: Brigade owns branches, pushes and merge requests, and only sees changes made here.
+If the work seems to need another branch or repository, stop and say so in your report; the lead arranges it.

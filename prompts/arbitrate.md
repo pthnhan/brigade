@@ -29,4 +29,4 @@ ACCEPTED: <findings the developer must still fix, as "- " bullets with file:line
 REJECTED: <findings you reject, each with a one-line reason; "none" if none>
 QUESTIONS: <for ASK_HUMAN only: what the human must decide; otherwise "none">
 ```
-SHIP = good enough to open/update the MR now. FIX = one more round on ACCEPTED only. ASK_HUMAN = you cannot decide.
+SHIP = the review is settled; next you check every done criterion before anything is pushed. FIX = one more round on ACCEPTED only. ASK_HUMAN = you cannot decide.

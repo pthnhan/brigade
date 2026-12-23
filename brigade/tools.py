@@ -1,10 +1,12 @@
 """Tools that can be granted to agents per task: catalog, credential checks, per-member injection."""
 from __future__ import annotations
 
+import copy
 import json
 import os
 import re
 import subprocess
+import sys
 import time
 from datetime import datetime, timezone
 from pathlib import Path
@@ -37,9 +39,36 @@ def catalog() -> dict:
     if not TOOLS_FILE.exists():
         return {}
     tools = (yaml.safe_load(TOOLS_FILE.read_text(encoding="utf-8")) or {}).get("tools") or {}
-    for k, t in tools.items():
+    for k, t in list(tools.items()):
         t["id"] = k
+        for alias, forced in (t.get("aliases") or {}).items():   # an old tool id kept working (e.g. athena → aws)
+            if alias not in tools:
+                a = copy.deepcopy(t)
+                a.update(id=alias, hidden=True, alias_of=k, params_forced=dict(forced or {}))
+                a.pop("aliases", None)
+                tools[alias] = a
     return tools
+
+
+def canonical_grant(g: dict) -> dict:
+    """A grant written with an old tool id (e.g. athena) → the tool it was merged into, with its fixed params."""
+    t = catalog().get(g.get("id"))
+    if not t or not t.get("alias_of"):
+        return g
+    return {**g, "id": t["alias_of"], "params": {**(g.get("params") or {}), **t["params_forced"]}}
+
+
+def scoped(tool: dict, params: dict) -> dict:
+    """The tool with allow/usage/agent_check for the chosen scope, plus usage for params that are set."""
+    t = dict(tool)
+    sc = (tool.get("scopes") or {}).get(str(params.get("scope") or ""))
+    if sc is None and tool.get("scopes"):
+        sc = next(iter(tool["scopes"].values()))
+    t.update(sc or {})
+    extra = [txt for k, txt in (tool.get("usage_if") or {}).items() if str(params.get(k) or "").strip()]
+    if extra:
+        t["usage"] = " ".join([t.get("usage", "")] + extra).strip()
+    return t
 
 
 # --------------------------------------------------------------------------- your defaults (.env + detection)
@@ -69,9 +98,12 @@ def read_env_file() -> dict:
     return out
 
 
-def _detect(kind: str) -> str:
-    """Values Brigade can find on this Mac by itself. Cached for 5 minutes."""
-    hit = _detect_cache.get(kind)
+def _detect(kind: str, ctx: dict | None = None) -> str:
+    """Values Brigade can find on this Mac by itself. Cached for 5 minutes.
+    ctx: params already resolved for the same tool (the region is read for the profile you chose)."""
+    profile = str((ctx or {}).get("profile") or "")
+    ck = f"{kind}:{profile}" if kind == "aws_region" else kind
+    hit = _detect_cache.get(ck)
     if hit and time.time() - hit[0] < 300:
         return hit[1]
 
@@ -86,16 +118,31 @@ def _detect(kind: str) -> str:
     if kind == "aws_profile":
         val = os.environ.get("AWS_PROFILE") or os.environ.get("AWS_DEFAULT_PROFILE") or ""
     elif kind == "aws_region":
-        val = (os.environ.get("AWS_REGION") or os.environ.get("AWS_DEFAULT_REGION")
-               or run(["aws", "configure", "get", "region", "--profile", _detect("aws_profile") or "default"]))
+        prof = profile or _detect("aws_profile") or "default"
+        val = (_aws_config_region(prof) or run(["aws", "configure", "get", "region", "--profile", prof])
+               or os.environ.get("AWS_REGION") or os.environ.get("AWS_DEFAULT_REGION") or "")
     elif kind == "git_email":
         val = run(["git", "config", "--global", "user.email"])
     elif kind == "glab_host":
         val = run(["glab", "config", "get", "host"])
     elif kind == "gh_host":
         val = os.environ.get("GH_HOST", "")
-    _detect_cache[kind] = (time.time(), val)
+    _detect_cache[ck] = (time.time(), val)
     return val
+
+
+def _aws_config_region(profile: str) -> str:
+    import configparser
+    path = Path(os.environ.get("AWS_CONFIG_FILE") or Path.home() / ".aws" / "config").expanduser()
+    cp = configparser.ConfigParser()
+    try:
+        cp.read(path)
+    except configparser.Error:
+        return ""
+    for sec in ((profile,) if profile == "default" else (f"profile {profile}", profile)):
+        if cp.has_option(sec, "region"):
+            return cp.get(sec, "region").strip()
+    return ""
 
 
 def resolved_defaults(tool: dict) -> dict:
@@ -109,8 +156,14 @@ def resolved_defaults(tool: dict) -> dict:
     for k, spec in (tool.get("params") or {}).items():
         spec = spec or {}
         val, src, used = spec.get("default", ""), "tools.yaml", ""
-        if spec.get("detect"):
-            d = _detect(spec["detect"])
+        env_val = None
+        for owner in [tid] + list(tool.get("env_fallback") or []):
+            key = env_key(owner, k)
+            if key in os.environ or key in file_env:
+                env_val = key
+                break
+        if spec.get("detect") and not env_val:
+            d = _detect(spec["detect"], {kk: vv["value"] for kk, vv in out.items()})
             if d:
                 val, src = d, "detected"
         for owner in [tid] + list(tool.get("env_fallback") or []):
@@ -182,6 +235,11 @@ def fill(value, params: dict):
 def params_with_defaults(tool: dict, params: dict | None) -> dict:
     out = {k: d["value"] for k, d in resolved_defaults(tool).items()}
     out.update({k: v for k, v in (params or {}).items() if v not in (None,)})
+    out.update(tool.get("params_forced") or {})
+    opts = {k: list((spec or {}).get("options") or {}) for k, spec in (tool.get("params") or {}).items()}
+    for k, allowed in opts.items():
+        if allowed and str(out.get(k)) not in allowed:
+            out[k] = (tool["params"][k] or {}).get("default") or allowed[0]
     return out
 
 
@@ -209,6 +267,7 @@ def normalize_grants(grants: list[dict] | None) -> list[dict]:
     cat = catalog()
     out = []
     for g in grants or []:
+        g = canonical_grant(g)
         tid = g.get("id")
         if tid not in cat:
             raise ValueError(f"unknown tool {tid!r}")
@@ -390,8 +449,13 @@ def check_tool(tool_id: str, params: dict | None = None) -> dict:
     """Orchestrator-side check (no model call). Returns {id, ok, detail, expires_at, minutes_left, login}."""
     tool = catalog()[tool_id]
     params = params_with_defaults(tool, params)
+    def required(spec):
+        if not spec or not spec.get("choices"):
+            return False
+        cond = spec.get("required_if")
+        return all(str(params.get(a, "")) == str(b) for a, b in cond.items()) if cond else True
     missing = [k for k, spec in (tool.get("params") or {}).items()
-               if spec and spec.get("choices") and not str(params.get(k, "")).strip()]
+               if required(spec) and not str(params.get(k, "")).strip()]
     res = {"id": tool_id, "label": tool.get("label", tool_id), "ok": False, "detail": "", "expires_at": None,
            "minutes_left": None, "login": fill(tool.get("login", ""), params), "checked_at": time.strftime("%H:%M:%S")}
     if missing:
@@ -403,6 +467,10 @@ def check_tool(tool_id: str, params: dict | None = None) -> dict:
     if tool.get("kind") == "atlassian_mcp":
         from . import atlassian
         atlassian._status_cache.clear()
+    if tool.get("kind") == "aws" and "region" in (tool.get("params") or {}) and not str(params.get("region") or "").strip():
+        res["detail"] = (f"No region: set it here, add {env_key(tool_id, 'region')}=… to Brigade's .env, "
+                         f"or set a region for profile {params.get('profile') or 'default'} in ~/.aws/config")
+        return res
     cred = credentials(tool, params)
     if cred is not None:
         if not cred["ok"]:
@@ -413,6 +481,10 @@ def check_tool(tool_id: str, params: dict | None = None) -> dict:
         res["expires_at"], res["minutes_left"] = cred.get("expires_at"), cred.get("minutes_left")
     details = [cred["detail"]] if cred and cred.get("detail") else []
     for argv in tool.get("check") or []:
+        if isinstance(argv, dict):
+            if argv.get("if") and not str(params.get(argv["if"]) or "").strip():
+                continue
+            argv = argv["argv"]
         argv = fill(argv, params)
         try:
             p = subprocess.run(argv, capture_output=True, text=True, timeout=60, env=_run_env(env_updates),
@@ -430,7 +502,7 @@ def check_tool(tool_id: str, params: dict | None = None) -> dict:
             res["login_needed"] = bool(EXPIRED_RE.search(out))
             return res
         details.append(_summarize(out))
-    if tool.get("athena_test_query") and truthy(params.get("test_query", "yes")):
+    if tool.get("athena_test_query") and str(params.get("workgroup") or "").strip() and truthy(params.get("test_query", "yes")):
         ok, msg = _athena_select1(params, _run_env(env_updates))
         details.append(msg)
         if not ok:
@@ -461,6 +533,17 @@ def _summarize(out: str) -> str:
 # --------------------------------------------------------------------------- injection into agents
 
 
+def needs_brigade_mcp(granted: list[dict]) -> bool:
+    cat = catalog()
+    return any(cat.get(g["id"], {}).get("kind") == "atlassian_mcp" or cat.get(g["id"], {}).get("via_brigade")
+               for g in granted)
+
+
+def brigade_mcp_server(env: dict) -> dict:
+    """Brigade's own MCP server for agents (bin/brigade_mcp.py): read tools answered over the local socket."""
+    return {"command": sys.executable, "args": [str(ROOT / "bin" / "brigade_mcp.py")], "env": dict(env)}
+
+
 def member_tools(grants: list[dict], role: str, all_tools: bool = False) -> list[dict]:
     return [g for g in grants if all_tools or role in g["roles"]]
 
@@ -474,23 +557,28 @@ def injection(provider: str, provider_cfg: dict, role: str, granted: list[dict],
     cat = catalog()
     env: dict = {}
     allow: list[str] = []
+    scope_deny: list[str] = []
     network = False
     mcp_servers: dict = {}
     lines: list[str] = []
     min_left = None
     failed = []
     for g in granted:
-        tool, params = cat[g["id"]], g["params"]
+        params = params_with_defaults(cat[g["id"]], g["params"])
+        tool = scoped(cat[g["id"]], params)
         cred = credentials(tool, params)
         if cred is not None:
             if not cred["ok"]:
                 failed.append(g["id"])
                 continue
             env.update(cred["env"])
-            if tool.get("kind") == "atlassian_mcp" and agent_env:
-                env.update(agent_env)   # a socket and a task key; never a token
             if cred.get("minutes_left") is not None:
                 min_left = cred["minutes_left"] if min_left is None else min(min_left, cred["minutes_left"])
+        if (tool.get("kind") == "atlassian_mcp" or tool.get("via_brigade")) and agent_env:
+            env.update(agent_env)   # a socket and a task key; never a token
+            if provider in ("claude", "codex") and "brigade" not in mcp_servers:
+                mcp_servers["brigade"] = brigade_mcp_server(agent_env)
+                allow.append("mcp__brigade__*")
         if tool.get("kind") == "mcp" and tool.get("mcp"):
             spec = fill(tool["mcp"], params)
             srv = {"command": spec["command"], "args": spec.get("args", [])}
@@ -501,6 +589,8 @@ def injection(provider: str, provider_cfg: dict, role: str, granted: list[dict],
             mcp_servers[g["id"]] = srv
             allow.append(f"mcp__{g['id']}__*")
         allow += [f"Bash({a})" for a in fill(tool.get("allow") or [], params)]
+        if tool.get("deny") is not cat[g["id"]].get("deny"):   # a deny that comes with the chosen scope
+            scope_deny += [d for d in fill(tool.get("deny") or [], params) if d not in scope_deny]
         network = network or bool(tool.get("network"))
         lines.append(f"- **{g['id']}** — {fill(tool.get('usage', ''), params)}")
     if failed:
@@ -514,13 +604,15 @@ def injection(provider: str, provider_cfg: dict, role: str, granted: list[dict],
 
     args = list((provider_cfg.get("role_args") or {}).get(role, []) or [])
     if provider in ("claude", "fake"):
-        deny = [f"Bash({d})" for d in always_denied()]
+        deny = [f"Bash({d})" for d in always_denied() + [x for x in scope_deny if x not in always_denied()]]
         if deny:
             args += ["--disallowedTools", ",".join(deny)]
         if allow and "--allowedTools" in args:
             i = args.index("--allowedTools") + 1
-            if args[i].strip() != "Bash":  # a bare "Bash" already allows every command
-                args[i] = ",".join([args[i]] + allow)
+            bare = "Bash" in [x.strip() for x in args[i].split(",")]   # a bare "Bash" already allows every command
+            extra = [a for a in allow if not (bare and a.startswith("Bash("))]   # MCP tools still need their own entry
+            if extra:
+                args[i] = ",".join([args[i]] + extra)
         elif allow:
             args += ["--allowedTools", ",".join(allow)]
         if mcp_servers and provider == "claude":
@@ -542,8 +634,8 @@ def injection(provider: str, provider_cfg: dict, role: str, granted: list[dict],
         prompt = ("\n\n## Tools granted to you for this task\n" + "\n".join(lines)
                   + "\nUse only these external tools. Never print secrets or credentials. External systems are "
                     "read-only for you: never post, comment, transition, approve or merge anything there.")
-        if provider == "agy" and mcp_servers:
-            prompt += "\n(Note: MCP tools cannot be injected into this CLI per run; use only the CLI tools above.)"
+        if provider == "agy" and any(k != "brigade" for k in mcp_servers):
+            prompt += "\n(Note: only Brigade's own MCP server reaches this CLI per task; other MCP tools are not available.)"
     else:
         prompt = "\n\n## Tools\nNo external tools or cloud access are granted to you for this task."
     return {"env": env, "role_args": args, "prompt": prompt, "minutes_left": min_left}

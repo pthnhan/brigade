@@ -57,7 +57,7 @@ runs/<id>/              state.json, events.jsonl, artifacts/, prompts/, raw/ (st
 
 ## Tool (AWS, Athena, Python, MCP…)
 
-- Khai báo trong `config/tools.yaml` (có mẫu `aws`, `athena`, `python`, cùng ví dụ MCP Slack đang để comment).
+- Khai báo trong `config/tools.yaml` (có mẫu `aws` (mặc định chỉ Athena, chọn được toàn bộ AWS CLI), `python`, cùng ví dụ MCP Slack đang để comment).
   Khai báo **không** có nghĩa là cấp quyền.
 - **Cấp khi giao task**: trong form "Giao việc mới" và form giao tiếp, tick tool, chọn role được dùng
   (lead / dev / reviewer), rồi nhập tham số (AWS profile, region, workgroup…).
@@ -98,11 +98,15 @@ Không để secret ở đây; file này không được đưa vào env của ag
 
 ### Jira, GitLab, GitHub và hành động ghi ra ngoài
 
-- **GitLab / GitHub**: dùng `glab` / `gh` bạn đã đăng nhập sẵn.
-- **Jira & Confluence**: trang Connections → Jira & Confluence → **Connect**. Brigade mở trang đăng nhập
-  Atlassian (giống connector của Claude), dùng MCP server chính thức `mcp.atlassian.com`. Refresh token nằm
-  trong macOS Keychain. Agent không bao giờ cầm token: `bin/atlassian.py` hỏi Brigade qua socket cục bộ
-  (`runs/.agent.sock`) với khoá riêng của task, và chỉ tool đọc (`get*`, `search*`…) được đi qua.
+- **GitLab / GitHub**: dùng `glab` / `gh` bạn đã đăng nhập sẵn. **Jira & Confluence**: Connections → Connect
+  (đăng nhập Atlassian trên trình duyệt như connector của Claude; refresh token nằm trong macOS Keychain).
+- Agent nhận các tool này qua **MCP server `brigade`** (`bin/brigade_mcp.py`): Claude qua `--mcp-config`, Codex qua
+  `-c mcp_servers…`, agy qua `.agents/mcp_config.json` trong worktree của task. Server không cầm token và không ra
+  mạng: nó hỏi Brigade qua socket cục bộ (`runs/.agent.sock`) với khoá riêng của từng member; Brigade chạy `glab`/`gh`
+  hoặc gọi Atlassian bằng login của bạn và chỉ cho tool đọc đi qua. `bin/glab.py`, `bin/gh.py`, `bin/atlassian.py`
+  là đường dự phòng khi một CLI không nạp được MCP.
+- Sandbox của lead/reviewer/researcher không còn ra mạng GitLab/GitHub/Atlassian và không đọc được file login của
+  `glab`, `gh`, AWS SSO.
 
 Agent chỉ được đọc. Comment Jira/MR/PR hay chuyển trạng thái ticket: lead đề xuất trong báo cáo cuối,
 bạn bấm Approve trong panel **Proposed actions** thì Brigade mới thực hiện.
